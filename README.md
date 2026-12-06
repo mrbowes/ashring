@@ -2,6 +2,8 @@
 
 A dark, pixel-art dungeon crawl through six rings of a crypt. Fight outward from the 50 ring to the 100 ring, raise your skills by using them, and try to survive other players. The world wipes every two hours; your skills don't.
 
+**Gameplay rules** (rings, skills, weapons, monsters, loot, boons, PvP) are written up in [docs/GAME_RULES.md](docs/GAME_RULES.md). That file is the design source of truth: change the rules there first, then the code.
+
 The game runs two ways:
 
 - **Online:** the browser sends your input to a game server (Node.js + [Colyseus](https://colyseus.io)), which runs the world for up to 50 players per room and sends back what each player can see.
