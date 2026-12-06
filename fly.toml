@@ -1,29 +1,30 @@
-# Fly.io config for the Ashring game server.
-# Change `app` to the name you pick in `fly launch`; app names are global on Fly.
-app = "ashring"
-primary_region = "sjc"
+# fly.toml app configuration file generated for ashring on 2026-12-06T20:09:40Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'ashring'
+primary_region = 'sjc'
 
 [build]
-  dockerfile = "Dockerfile"
+  dockerfile = 'Dockerfile'
 
 [env]
-  PORT = "8080"
-  BOTS = "4"
+  BOTS = '4'
+  PORT = '8080'
 
 [http_service]
   internal_port = 8080
   force_https = true
-  # Stop the machine when nobody is connected and start it on the next visit.
-  # Keeps usage inside the free $5/month; the first join after idle takes a few seconds.
-  auto_stop_machines = "stop"
+  auto_stop_machines = 'stop'
   auto_start_machines = true
   min_machines_running = 0
 
   [http_service.concurrency]
-    type = "connections"
-    soft_limit = 200
+    type = 'connections'
     hard_limit = 250
+    soft_limit = 200
 
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "512mb"
+  size = 'shared-cpu-1x'
+  memory = '512mb'
