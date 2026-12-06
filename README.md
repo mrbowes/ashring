@@ -1,0 +1,76 @@
+# Ashring
+
+A dark, pixel-art dungeon crawl through six rings of a crypt. Fight outward from the 50 ring to the 100 ring, raise your skills by using them, and try to survive other players. The world wipes every two hours; your skills don't.
+
+The game runs two ways:
+
+- **Online:** the browser sends your input to a game server (Node.js + [Colyseus](https://colyseus.io)), which runs the world for up to 50 players per room and sends back what each player can see.
+- **Solo:** the same game rules run inside the browser against AI rivals. No server needed.
+
+## Project layout
+
+| Folder | What it is |
+|---|---|
+| `shared/` | Game rules used by both sides: constants, ring geometry and movement, and the full simulation (`sim.js`). |
+| `server/` | Colyseus game server. `room.js` runs a room at 20 ticks a second and sends each player a snapshot of what is near them. |
+| `client/` | Vite web app: rendering, sound, input, menus. Talks to the server, or runs `shared/sim.js` locally for Solo. |
+| `tests/` | Node tests for the simulation (`npm test`). |
+
+The server is authoritative. Clients send only input (movement direction, aim, attack, one-off actions like jump or drink a potion). Hits, loot, skill gains and the wipe timer all happen on the server, so a modified client can't raise its own skills. Your own movement is predicted in the browser so it feels instant, then corrected toward the server's position.
+
+## Run it locally
+
+Needs Node 20 or newer.
+
+```sh
+npm install
+npm run dev:server   # game server on http://localhost:2567
+npm run dev:client   # web app on http://localhost:5173
+```
+
+Open two browser windows on http://localhost:5173, choose **Online room**, and both players land in the same room.
+
+Server settings (environment variables):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `2567` | Port to listen on. Fly sets `8080`. |
+| `BOTS` | `4` | AI rivals in each room. |
+| `FAST_SKILLS` | unset | Set to `1` for +1 skill gains while testing. |
+
+## Deploy
+
+### Game server on Fly.io
+
+1. Install `flyctl` and sign in: `fly auth login`.
+2. From the repo root: `fly launch --no-deploy --copy-config`. Pick a unique app name (for example `ashring-game`) and the `sjc` region. Update `app` in `fly.toml` if it changes.
+3. Deploy with a single machine (rooms live in memory, so there must be only one): `fly deploy --ha=false`.
+4. The server is now at `https://<app-name>.fly.dev`.
+
+To deploy automatically on every push to `main`, create a deploy token (`fly tokens create deploy`) and add it to the GitHub repo as the secret `FLY_API_TOKEN`. The `Deploy game server` workflow does the rest and skips itself until the secret exists.
+
+`fly.toml` stops the machine when nobody is connected and starts it again on the next visit, which keeps a small game inside Fly's free $5 a month. The first player after a quiet spell waits a few seconds.
+
+### Web client on Cloudflare Pages
+
+In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, pick this repo, then:
+
+| Setting | Value |
+|---|---|
+| Framework preset | None |
+| Build command | `npm run build` |
+| Build output directory | `client/dist` |
+| Root directory | (leave empty) |
+| Environment variable `VITE_SERVER_URL` | `https://<app-name>.fly.dev` |
+| Environment variable `NODE_VERSION` | `22` |
+
+Every pull request then gets its own preview URL for playtesting.
+
+## Status and next steps
+
+This is the multiplayer proof of concept.
+
+- Profiles and the all-time leaderboard are kept **in server memory** and reset when the server restarts. Next: move them to Firestore (written only by the server) and use Firebase Auth, with anonymous sign-in for guests.
+- Snapshots are about 2–4 KB, sent 20 times a second. Next: delta-compress them before rooms get busy.
+- One room per server process. Colyseus opens a new room when one fills; scaling past one machine needs Redis presence.
+- Custom pixel art loads per browser from the Esc menu. Next: commit art to `client/public/art/` so everyone sees it.

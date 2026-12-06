@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ashring</title>
+<meta name="description" content="A dark multiplayer dungeon crawl through six rings of a crypt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a dark game
+   IDEA a Diablo-1 crypt seen only through your own torch cone
+   PICTURE the game itself; the title shows the ring map from the sketch, glowing in the dark
+   COLOUR near-black ground, bone ink, blood red, ember orange
+   TYPE Pirata One display + VT323 pixel text
+   LAYOUT full-screen canvas; centred panels for title, build and menus; panels stack on a phone */
+:root{color-scheme:dark;--bg:#07050a;--ink:#e8dcc4;--dim:#9b8f7a;--blood:#a3101f;--blood2:#e0313f;--ember:#e8892a;--panel:rgba(13,8,10,.94);--line:#4a2a2c}
+:root[data-theme=light]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);overflow:hidden}
+body{font:20px/1.3 'VT323',ui-monospace,monospace}
+canvas{display:block;cursor:crosshair;position:fixed;inset:0}
+.scr{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;background:rgba(5,3,6,.72);padding-block:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-bottom,0px));padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+#title{background:radial-gradient(ellipse at 50% 60%,rgba(0,0,0,0),rgba(0,0,0,.55))}
+.panel{background:var(--panel);border:1px solid var(--line);box-shadow:0 0 0 4px #0b0708,0 0 0 5px #2a1416;padding:clamp(18px,3vw,30px);width:min(560px,100%)}
+.wide{width:min(1080px,100%)}
+h1{font:400 clamp(60px,10vw,104px)/.9 'Pirata One',serif;margin:0 0 6px;color:var(--blood2);text-shadow:0 3px 0 #2a0005,0 0 30px rgba(220,30,50,.35)}
+h2{font:400 clamp(34px,5vw,46px)/1 'Pirata One',serif;margin:0 0 12px;color:var(--ink)}
+h3{font:400 26px/1 'Pirata One',serif;margin:18px 0 8px;color:var(--ember);display:flex;justify-content:space-between;gap:12px}
+h3 span{font:20px 'VT323',monospace;color:var(--dim)}
+p{margin:6px 0}
+.dim{color:var(--dim)}
+.small{font-size:17px}
+.red{color:var(--blood2)}
+button{font:inherit;font-size:22px;background:#1d1214;color:var(--ink);border:1px solid #5a2a2e;padding:6px 16px;cursor:pointer;min-height:44px}
+button:hover{background:#2c1619;border-color:var(--blood2)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+label.filebtn{display:inline-flex;align-items:center;font-size:22px;background:#1d1214;color:var(--ink);border:1px solid #5a2a2e;padding:6px 16px;cursor:pointer;min-height:44px}
+label.filebtn:hover{border-color:var(--blood2)}
+button.primary{background:var(--blood);border-color:#ff4b5c;color:#fff}
+button.primary:hover{background:#c4142a}
+button:disabled{opacity:.4;cursor:not-allowed}
+button[aria-pressed=true]{border-color:var(--ember);background:#2e1a10;color:#ffd9a8}
+input[type=text]{font:inherit;font-size:22px;background:#0c0809;color:var(--ink);border:1px solid #5a2a2e;padding:6px 10px;min-height:44px;flex:1}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.end{justify-content:flex-end}
+.room{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 0;margin:14px 0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;color:var(--dim)}
+.room b{color:var(--ink);font-weight:400}
+.profs{display:grid;gap:6px}
+.prof{display:flex;gap:6px}
+.prof button:first-child{flex:1;text-align:left;display:flex;justify-content:space-between;gap:12px}
+.prof small{color:var(--dim);font-size:18px}
+.classes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.cls{text-align:left;padding:10px 12px;display:grid;gap:2px;align-content:start}
+.cls b{font:400 26px 'Pirata One',serif;color:var(--ink)}
+.cls span{font-size:17px;color:var(--dim);line-height:1.15}
+.alloc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.al{display:grid;grid-template-columns:8.5em minmax(0,1fr) 2.4em;align-items:center;gap:10px;min-height:40px}
+.al small{display:block;color:var(--dim);font-size:15px;line-height:1}
+.al b{font-weight:400;text-align:right;color:#ffd9a8}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:8px;background:#2a1a1c;border:1px solid #4a2a2c}
+input[type=range]::-moz-range-track{height:8px;background:#2a1a1c;border:1px solid #4a2a2c}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:22px;margin-top:-8px;background:var(--blood2);border:2px solid #ffd9a8}
+input[type=range]::-moz-range-thumb{width:16px;height:20px;background:var(--blood2);border:2px solid #ffd9a8;border-radius:0}
+.weps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.seg{display:flex;gap:0}
+.seg button{flex:1}
+.set{display:grid;gap:8px;margin:8px 0}
+.tog{display:flex;align-items:center;gap:10px;min-height:40px;cursor:pointer}
+.tog input{width:20px;height:20px;accent-color:var(--blood2)}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:min(900px,100%)}
+.card{display:grid;gap:8px;align-content:start;text-align:left;padding:18px;min-height:210px;background:#140b0d;border:1px solid #6a3236;box-shadow:inset 0 0 40px rgba(160,20,30,.18)}
+.card i{font-style:normal;color:var(--ember);font-size:18px}
+.card b{font:400 30px/1 'Pirata One',serif}
+.card span{color:var(--dim);font-size:20px}
+.card kbd{font:inherit;color:#ffd9a8;justify-self:end;margin-top:auto}
+.side{position:fixed;top:max(16px,env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));width:min(430px,calc(100% - 32px));max-height:calc(100% - 140px);overflow:auto;background:var(--panel);border:1px solid var(--line);padding:16px 18px}
+.side h2{font-size:34px;margin-bottom:6px}
+.sk{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:19px}
+.sk i{height:8px;background:#241517;position:relative;display:block}
+.sk i em{position:absolute;inset:0 auto 0 0;background:var(--blood2)}
+.sk i u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ember)}
+.sk b{font-weight:400;text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:19px}
+th,td{padding:4px 6px;text-align:left;border-bottom:1px solid #2a1a1c;white-space:nowrap}
+th{color:var(--dim);font-weight:400}
+td.n{text-align:right}
+tr.me td{color:#ffd9a8}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tabs button{font-size:19px;min-height:36px;padding:2px 12px}
+@media(max-width:820px){.classes,.weps{grid-template-columns:repeat(2,minmax(0,1fr))}.alloc{grid-template-columns:1fr;gap:0}.cards{grid-template-columns:1fr}.card{min-height:0}}
+</style>
+</head>
+<body>
+
+<canvas id="cv"></canvas>
+
+<div id="title" class="scr">
+  <div class="panel">
+    <h1>Ashring</h1>
+    <p>Fight outward through six rings of the crypt. Your skills stay with you. Everything you carry is lost when the world wipes.</p>
+    <div class="set"><span>Where to play</span><div class="seg" id="modeSeg"><button data-m="online">Online room</button><button data-m="solo">Solo with rivals</button></div></div>
+    <p class="small dim" id="modeNote"></p>
+    <h3>Load profile</h3>
+    <div class="profs" id="profs"></div>
+    <form class="row" id="newProf"><input type="text" id="pname" maxlength="16" placeholder="New hero name" autocomplete="off" aria-label="New hero name"><button>Create profile</button></form>
+    <div class="row"><button id="guestBtn" class="primary" style="flex:1">Join as Guest</button></div>
+    <p class="dim small" style="margin-top:12px">Guests keep nothing when they leave. Needs a keyboard and mouse.</p>
+    <p class="small red" id="netErr" hidden></p>
+  </div>
+</div>
+
+<div id="build" class="scr" hidden>
+  <div class="panel wide">
+    <h2 id="buildTitle">Build your character</h2>
+    <div class="classes" id="classes"></div>
+    <div class="alloc">
+      <section><h3>Skills <span id="skLeft"></span></h3><div id="skRows"></div></section>
+      <section><h3>Stats <span id="stLeft"></span></h3><div id="stRows"></div></section>
+    </div>
+    <h3>Starting weapon</h3>
+    <div class="weps" id="weps"></div>
+    <div class="row end"><button id="backBtn">Back</button><button id="enterBtn" class="primary">Enter the Ossuary</button></div>
+  </div>
+</div>
+
+<div id="pick" class="scr" hidden>
+  <div style="display:grid;gap:16px;justify-items:center;width:100%">
+    <h2 style="text-align:center">Choose a boon</h2>
+    <div class="cards" id="cards"></div>
+  </div>
+</div>
+
+<div id="dead" class="scr" hidden>
+  <div class="panel">
+    <h2 class="red">You have died</h2>
+    <p id="deadBy"></p>
+    <p class="dim">Your weapon and potions lie where you fell. Your skills and stats are intact.</p>
+    <h3>Rise again with</h3>
+    <div class="weps" id="deadWeps"></div>
+  </div>
+</div>
+
+<div id="menu" class="scr" hidden>
+  <div class="panel">
+    <h2>Paused</h2>
+    <div class="set"><span>Gore</span><div class="seg" id="goreSeg"><button data-g="0">Off</button><button data-g="1">Normal</button><button data-g="2">Ultra</button></div></div>
+    <p class="dim small" id="goreNote"></p>
+    <div class="set"><span>View</span><div class="seg" id="viewSeg"><button data-v="iso">Isometric</button><button data-v="top">Top-down</button></div></div>
+    <div class="set"><span>Difficulty</span><div class="seg" id="diffSeg"><button data-d="0">Normal</button><button data-d="1">Hard</button><button data-d="2">Brutal</button></div></div>
+    <label class="tog"><input type="checkbox" id="optMusic"> Gothic music</label>
+    <label class="tog"><input type="checkbox" id="optSfx"> Sound effects</label>
+    <label class="tog"><input type="checkbox" id="optShake"> Screen shake</label>
+    <label class="tog"><input type="checkbox" id="optFast"> Fast skill gain (testing only)</label>
+    <h3>Custom pixel art</h3>
+    <p class="dim small">PNG with a transparent background, facing right, about 24×32 pixels. Name each file after the slot it replaces: player, player-brawler, player-mage, player-archer, rival, skeleton, goblin, archer, zombie, orc, ghoul, knight, wraith, troll, imp, demon, dk.</p>
+    <div class="row"><label class="filebtn"><input type="file" id="artIn" accept="image/png,image/gif,image/webp" multiple hidden>Load PNGs</label><button id="artClear">Clear custom art</button></div>
+    <p class="small" id="artList"></p><p class="small dim" id="artMsg"></p>
+    <div class="row"><button id="wipeBtn">Force world wipe (testing)</button></div>
+    <p class="dim small" style="margin-top:14px">WASD move · mouse aim · click attack · E special · R bonus ability · Space jump (dodges melee) · C or X slide (dodges projectiles) · Shift sprint · G pick up or swap · Q health potion · F mana potion · V switch view · I character · Tab leaderboard · M map</p>
+    <div class="row end"><button id="quitBtn">Save and quit</button><button id="resumeBtn" class="primary">Resume</button></div>
+  </div>
+</div>
+
+<div id="sheet" class="side" hidden></div>
+<div id="board" class="side" hidden></div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
