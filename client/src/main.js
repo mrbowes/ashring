@@ -8,6 +8,7 @@ import {
 import { createSim } from '../../shared/sim.js';
 import { humanMove, startJump, startSlide, buildGeo, queryObs, mulberry32 } from '../../shared/geo.js';
 import { ONLINE_ENABLED } from './config.js';
+import { createInput } from './input.js';
 import { art, firstArt, resolveTag, frameAt, slicePoint, drawFrame, SHEETS } from './art.js';
 
 const $=s=>document.querySelector(s);
@@ -15,7 +16,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const SERVER_URL=import.meta.env.VITE_SERVER_URL||`${location.protocol==='https:'?'https':'http'}://${location.hostname||'localhost'}:2567`;
 const HAS_SERVER=ONLINE_ENABLED&&!!import.meta.env.VITE_SERVER_URL||ONLINE_ENABLED&&['localhost','127.0.0.1'].includes(location.hostname);
-const settings=Object.assign({gore:1,music:true,sfx:true,shake:true,fast:false,view:'top',diff:1,mode:HAS_SERVER?'online':'solo'},store.get('db.settings',{}));
+const settings=Object.assign({gore:1,music:true,sfx:true,shake:true,fast:false,view:'top',diff:1,aimAssist:true,rumble:true,stickAim:'move',mode:HAS_SERVER?'online':'solo'},store.get('db.settings',{}));
 if(!settings.v3){settings.view='top';settings.v3=1;store.set('db.settings',settings)}
 // A build with no game server (the Claude artifact, or a plain file) can only play Solo.
 if(!HAS_SERVER)settings.mode='solo';
@@ -321,7 +322,7 @@ function afterDark(P,VIEW){
  const vg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.72);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.8)');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
  for(const l of G.labels)text(l[0],l[1],l[2],l[3],l[4],'center');
  for(const t of G.texts){const [sx,sy]=project(t.x,t.y);ctx.globalAlpha=Math.min(1,t.life*2);text(t.s,sx,sy-t.z*Z,t.size,t.c,'center')}ctx.globalAlpha=1;
- if(!P.dead){const it=nearestItem(P);if(it){const [sx,sy]=project(it.x,it.y);const req=it.k==='w'?TIER_REQ[it.w.tier]:0,ok=it.k!=='w'||P.skills[WP[it.w.type].skill]>=req;text(`[G] ${itemLabel(it)}${it.k==='w'?' · '+TIER_N[it.w.tier]:''}${ok?'':' · needs '+SKN[WP[it.w.type].skill]+' '+req}`,sx,sy-30*Z,18,it.k==='w'?(ok?TIER_C[it.w.tier]:'#e09a9a'):'#e8dcc4','center')}}
+ if(!P.dead){const it=nearestItem(P);if(it){const [sx,sy]=project(it.x,it.y);const req=it.k==='w'?TIER_REQ[it.w.tier]:0,ok=it.k!=='w'||P.skills[WP[it.w.type].skill]>=req;text(`[${IN.label('pickup',IN.device,true)}] ${itemLabel(it)}${it.k==='w'?' · '+TIER_N[it.w.tier]:''}${ok?'':' · needs '+SKN[WP[it.w.type].skill]+' '+req}`,sx,sy-30*Z,18,it.k==='w'?(ok?TIER_C[it.w.tier]:'#e09a9a'):'#e8dcc4','center')}}
  for(const s of G.splats){const al=Math.min(1,s.life/s.max*1.5)*.85;ctx.fillStyle=`rgba(140,6,16,${al})`;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,TAU);ctx.fill();const grow=(s.max-s.life)*40;for(const [dx,ln] of s.d){ctx.fillRect(s.x+dx*s.r*.7-3,s.y,6,s.r*.4+grow*ln)}}
  if(zoneOf(P)===5){const b=Math.max(0,Math.sin(G.t*2.6))**8*.22;if(b>.01){const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.25,W/2,H/2,Math.max(W,H)*.7);g.addColorStop(0,'rgba(120,0,0,0)');g.addColorStop(1,`rgba(140,0,8,${b})`);ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}}
  if(G.hurtT>0){const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.7);g.addColorStop(0,'rgba(160,0,0,0)');g.addColorStop(1,`rgba(160,0,0,${G.hurtT})`);ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
@@ -335,6 +336,9 @@ function weaponIcon(type,tier,cx,cy,s){const c=TIER_C[tier];ctx.lineCap='round';
  else{ctx.strokeStyle='#8a6a40';ctx.moveTo(cx-s*.32,cy+s*.38);ctx.lineTo(cx+s*.2,cy-s*.22);ctx.stroke();ctx.beginPath();ctx.arc(cx+s*.25,cy-s*.27,s*.12,0,TAU);ctx.fill()}}
 function fmtT(s){s=Math.max(0,Math.floor(s));return`${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`}
 function drawHUD(P){const pad=16,r=clamp(Math.min(W,H)*.075,40,60),z=zoneOf(P),safe=z===0;
+ // controller aim reticle (the mouse pointer does this job otherwise)
+ if(G.reticle&&!P.dead){const R=G.reticle,d=R.t?0:Math.min(WP[P.weapon.type].range,170),[sx,sy]=R.t?project(R.t.x,R.t.y):project(P.x+Math.cos(R.a)*d,P.y+Math.sin(R.a)*d),c=R.t?'#ffb347':'rgba(232,220,196,.75)',rr=R.t?11:7;
+  ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy-(R.t?10:0),rr,0,TAU);ctx.stroke();for(let i=0;i<4;i++){const q=i*Math.PI/2+Math.PI/4;ctx.beginPath();ctx.moveTo(sx+Math.cos(q)*(rr+2),sy-(R.t?10:0)+Math.sin(q)*(rr+2));ctx.lineTo(sx+Math.cos(q)*(rr+6),sy-(R.t?10:0)+Math.sin(q)*(rr+6));ctx.stroke()}}
  // top left
  text(`${ZL[z]} ring`,pad,pad+30,34,safe?'#b6e3a0':'#ff8a7a','left','P');text(ZNAME[z],pad,pad+52,20,'#d8cfb6');
  text(`(${Math.round(P.x/10)}, ${Math.round(P.y/10)}) · ${safe?'Safe zone':'PvP zone'} · skill cap ${ZL[z]}`,pad,pad+72,18,safe?'#8fbf80':'#e07a6a');
@@ -342,7 +346,7 @@ function drawHUD(P){const pad=16,r=clamp(Math.min(W,H)*.075,40,60),z=zoneOf(P),s
  // top right
  text(`World wipes in ${fmtT(G.wipeAt-G.t)}`,W-pad,pad+22,22,'#ffb070','right');text(`Kills ${P.kills} · PK ${P.pk} · Deaths ${P.deaths}`,W-pad,pad+44,20,'#d8cfb6','right');
  const bw=150;ctx.fillStyle='#1d1214';ctx.fillRect(W-pad-bw,pad+54,bw,8);ctx.fillStyle='#e8892a';ctx.fillRect(W-pad-bw,pad+54,bw*P.killProg/P.killsTo,8);text(`Boon ${P.killProg}/${P.killsTo}`,W-pad-bw-8,pad+63,18,'#c9a070','right');
- text('M map · I character · Tab board · Esc menu',W-pad,pad+86,16,'#7a6e60','right');
+ text(`${IN.label('map',IN.device,true)} map · ${IN.label('sheet',IN.device,true)} character · ${IN.label('board',IN.device,true)} board · ${IN.device==='pad'?IN.padButtonName(9):'Esc'} menu`,W-pad,pad+86,16,'#7a6e60','right');
  // announcements
  let ay=pad+24;for(const a of G.ann){const age=G.t-a.t;if(age>7)continue;ctx.globalAlpha=age>5.5?1-(age-5.5)/1.5:1;text(a.s,W/2,ay,22,a.c,'center');ay+=24}ctx.globalAlpha=1;
  let boss=null,bd=700;for(const m of G.mobs)if(m.boss){const d=hyp(m.x-P.x,m.y-P.y);if(d<bd){bd=d;boss=m}}
@@ -356,10 +360,10 @@ function drawHUD(P){const pad=16,r=clamp(Math.min(W,H)*.075,40,60),z=zoneOf(P),s
  let ly=hy-r-28;const lw=Math.min(560,W*.48);for(let i=G.log.length-1,c=0;i>=0&&ly>H*.45&&c<8;i--,c++){const L=G.log[i],age=G.t-L.t;if(age>14)break;ctx.globalAlpha=age>11?1-(age-11)/3:1;ctx.font="17px 'VT323',monospace";let s=L.s;while(ctx.measureText(s).width>lw&&s.length>10)s=s.slice(0,-2);text(s===L.s?s:s+'…',pad,ly,17,L.c);ly-=19}ctx.globalAlpha=1;
  // slots
  const S=clamp(W*.045,44,56),gap=8,n=5,tw=n*S+(n-1)*gap,x0=W/2-tw/2,y0=H-pad-S,w=P.weapon,Wd=WP[w.type];
- const slots=[{k:'Click',draw:(cx,cy)=>weaponIcon(w.type,w.tier,cx,cy,S*.8),cd:P.cd/Wd.cd},{k:'E',lab:Wd.sp,draw:(cx,cy)=>{weaponIcon(w.type,w.tier,cx,cy,S*.55);ctx.strokeStyle=TIER_C[w.tier];ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,S*.36,0,TAU);ctx.stroke()},cd:P.spCd/Math.max(3,7-w.tier),cdt:P.spCd},{k:'R',lab:P.rAb?RAB[P.rAb.id].name:'',draw:(cx,cy)=>{if(P.rAb){ctx.fillStyle=RAB[P.rAb.id].c;ctx.beginPath();ctx.moveTo(cx,cy-S*.3);ctx.lineTo(cx+S*.26,cy);ctx.lineTo(cx,cy+S*.3);ctx.lineTo(cx-S*.26,cy);ctx.fill();text(String(P.rAb.n),cx+S*.42,cy+S*.42,17,'#fff','right')}else text('empty',cx,cy+5,15,'#5a4e44','center')},cd:P.rAb?P.rCd/2.5:0},{k:'Q',draw:(cx,cy)=>{potIcon(cx,cy,S,'#e0313f');text(String(P.potH),cx+S*.42,cy+S*.42,18,'#fff','right')}},{k:'F',draw:(cx,cy)=>{potIcon(cx,cy,S,'#3f7dff');text(String(P.potM),cx+S*.42,cy+S*.42,18,'#fff','right')}}];
+ const KL=a=>IN.label(a,IN.device,true);const slots=[{k:KL('attack'),draw:(cx,cy)=>weaponIcon(w.type,w.tier,cx,cy,S*.8),cd:P.cd/Wd.cd},{k:KL('special'),lab:Wd.sp,draw:(cx,cy)=>{weaponIcon(w.type,w.tier,cx,cy,S*.55);ctx.strokeStyle=TIER_C[w.tier];ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,S*.36,0,TAU);ctx.stroke()},cd:P.spCd/Math.max(3,7-w.tier),cdt:P.spCd},{k:KL('ability'),lab:P.rAb?RAB[P.rAb.id].name:'',draw:(cx,cy)=>{if(P.rAb){ctx.fillStyle=RAB[P.rAb.id].c;ctx.beginPath();ctx.moveTo(cx,cy-S*.3);ctx.lineTo(cx+S*.26,cy);ctx.lineTo(cx,cy+S*.3);ctx.lineTo(cx-S*.26,cy);ctx.fill();text(String(P.rAb.n),cx+S*.42,cy+S*.42,17,'#fff','right')}else text('empty',cx,cy+5,15,'#5a4e44','center')},cd:P.rAb?P.rCd/2.5:0},{k:KL('potH'),draw:(cx,cy)=>{potIcon(cx,cy,S,'#e0313f');text(String(P.potH),cx+S*.42,cy+S*.42,18,'#fff','right')}},{k:KL('potM'),draw:(cx,cy)=>{potIcon(cx,cy,S,'#3f7dff');text(String(P.potM),cx+S*.42,cy+S*.42,18,'#fff','right')}}];
  slots.forEach((s,i)=>{const x=x0+i*(S+gap),cx=x+S/2,cy=y0+S/2;ctx.fillStyle='rgba(14,9,10,.9)';ctx.fillRect(x,y0,S,S);ctx.strokeStyle='#5a3a2a';ctx.lineWidth=2;ctx.strokeRect(x,y0,S,S);s.draw(cx,cy);if(s.cd>0){ctx.fillStyle='rgba(0,0,0,.65)';ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,S*.7,-Math.PI/2,-Math.PI/2+TAU*clamp(s.cd,0,1));ctx.closePath();ctx.save();ctx.beginPath();ctx.rect(x,y0,S,S);ctx.clip();ctx.fillStyle='rgba(0,0,0,.65)';ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,S*.75,-Math.PI/2,-Math.PI/2+TAU*clamp(s.cd,0,1));ctx.closePath();ctx.fill();ctx.restore();if(s.cdt>0)text(s.cdt.toFixed(1),cx,cy+6,20,'#fff','center')}text(s.k,x+4,y0+15,16,'#ffd9a8')});
  text(`${wname(w)} · ${TIER_N[w.tier]} · ${SKN[Wd.skill]} ${P.skills[Wd.skill].toFixed(1)} · hit ${Math.round(hitChance(P,w)*100)}%`,W/2,y0-10,19,TIER_C[w.tier],'center');
- if(G.helpT>0){ctx.globalAlpha=Math.min(1,G.helpT/3);text('WASD move · click attack · right-click block · E special · Space jump · C slide · G pick up',W/2,y0-34,19,'#c9b8a0','center');ctx.globalAlpha=1}}
+ if(G.helpT>0){ctx.globalAlpha=Math.min(1,G.helpT/3);text(IN.device==='pad'?`Left stick move · right stick aim · ${KL('attack')} attack · ${KL('block')} block · ${KL('special')} special · ${KL('jump')} jump · ${KL('slide')} slide · ${KL('pickup')} pick up`:`${['up','left','down','right'].map(a=>IN.label(a,'kb')).join('')} move · ${KL('attack')} attack · ${KL('block')} block · ${KL('special')} special · ${KL('jump')} jump · ${KL('slide')} slide · ${KL('pickup')} pick up`,W/2,y0-34,19,'#c9b8a0','center');ctx.globalAlpha=1}}
 function potIcon(cx,cy,S,c){ctx.fillStyle='#bbb';ctx.fillRect(cx-S*.06,cy-S*.32,S*.12,S*.14);ctx.fillStyle=c;ctx.beginPath();ctx.arc(cx,cy+S*.04,S*.22,0,TAU);ctx.fill();ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(cx-S*.07,cy-S*.03,S*.06,0,TAU);ctx.fill()}
 function drawMap(){const P=G.player,s=Math.min(W,H)*.42/RAD[6],cx=W/2,cy=H/2;ctx.fillStyle='rgba(4,2,5,.88)';ctx.fillRect(0,0,W,H);
  for(let i=5;i>=0;i--){ctx.fillStyle=ZFLOOR[i][3];ctx.beginPath();ctx.arc(cx,cy,RAD[i+1]*s,0,TAU);ctx.fill()}
@@ -400,10 +404,28 @@ function bumpAT(h,f){if(h.isPlayer&&prof.guest)return;const r=AT[h.name]||(AT[h.
 function saveProf(){if(!prof||prof.guest)return;const all=store.get('db.profiles',{});all[prof.name]=prof;store.set('db.profiles',all)}
 
 /* ---------- input ---------- */
-const K={},MOUSE={x:0,y:0,down:false};
-function moveKeys(){return[(K.d?1:0)-(K.a?1:0),(K.s?1:0)-(K.w?1:0)]}
-const uiBlocking=()=>!$('#menu').hidden||!$('#pick').hidden||!$('#dead').hidden;
-function readInput(){const P=G.player,[tx,ty]=unproject(MOUSE.x,MOUSE.y),a=Math.atan2(ty-P.y,tx-P.x);if(uiBlocking())return{mx:0,my:0,sp:0,at:0,bl:0,a,tx,ty};const [dx,dy]=moveKeys();let mx=0,my=0;if(dx||dy)[mx,my]=screenToWorldDir(dx,dy);return{mx,my,sp:K.shift?1:0,at:MOUSE.down?1:0,bl:MOUSE.right?1:0,a,tx,ty}}
+const IN=createInput({load:()=>store.get('db.binds',null),save:v=>store.set('db.binds',v),hooks:{
+ onKeyDown,onPress:press,onStart:padStart,onBack:padBack,onTextField:openOsk,onDevice,onPadChange:()=>{if(!$('#controls').hidden)renderControls()},
+ navRoot:()=>{for(const id of['#osk','#controls','#menu','#pick','#dead','#build','#title'])if(!$(id).hidden)return $(id);return null},
+ playing:()=>state==='play'&&!!G&&!uiBlocking(),canvasTarget:t=>t===cv}});
+const uiBlocking=()=>!$('#menu').hidden||!$('#pick').hidden||!$('#dead').hidden||!$('#controls').hidden;
+function moveDir(){const R=IN.held,L=IN.stickL();let dx=(R('right')?1:0)-(R('left')?1:0),dy=(R('down')?1:0)-(R('up')?1:0);if(L){dx=L.x;dy=L.y}return dx||dy?screenToWorldDir(dx,dy):null}
+// Twin-stick aim with a light pull toward the nearest enemy in the stick's direction.
+function padAim(P,mv){const Wd=WP[P.weapon.type],R=IN.stickR();let base;
+ if(R){const [wx,wy]=screenToWorldDir(R.x,R.y);base=G.padA=Math.atan2(wy,wx)}
+ else if(settings.stickAim==='move'&&mv)base=G.padA=Math.atan2(mv[1],mv[0]);
+ else base=G.padA??P.aim??0;
+ let lock=null;
+ if(settings.aimAssist){const reach=Wd.melee?Wd.range+70:Math.min(Wd.range,sightLen(P)+60),pvp=zoneOf(P)>0;let best=Infinity;
+  const consider=t=>{if(t===P||t.dead||t.hp<=0)return;const dx=t.x-P.x,dy=t.y-P.y,d=hyp(dx,dy);if(d>reach||d<1)return;const df=angDiff(Math.atan2(dy,dx),base);if(Math.abs(df)>.26)return;const sc=Math.abs(df)+d/reach*.12;if(sc<best){best=sc;lock={t,df}}};
+  for(const m of G.mobs)consider(m);if(pvp)for(const h of G.humans)if(zoneOf(h)>0)consider(h)}
+ const a=lock?base+(Math.abs(lock.df)<.12?lock.df:lock.df*.6):base;
+ G.reticle={a,t:lock?.t||null};
+ return lock?{a,tx:lock.t.x,ty:lock.t.y}:{a,tx:P.x+Math.cos(a)*300,ty:P.y+Math.sin(a)*300}}
+function readInput(){const P=G.player,mv=moveDir();let a,tx,ty;
+ if(IN.aimSrc==='pad')({a,tx,ty}=padAim(P,mv));else{[tx,ty]=unproject(IN.mouse.x,IN.mouse.y);a=Math.atan2(ty-P.y,tx-P.x);G.reticle=null}
+ if(uiBlocking())return{mx:0,my:0,sp:0,at:0,bl:0,a,tx,ty};
+ const [mx,my]=mv||[0,0];return{mx,my,sp:IN.held('sprint')?1:0,at:IN.held('attack')?1:0,bl:IN.held('block')?1:0,a,tx,ty}}
 function doAct(a,v){const P=G.player;if(MODE==='solo'){sim.act(P,a,v);return}
  net.room.send('act',{a,v});if(P.dead)return;
  if(a==='jump'&&startJump(P))sfx('bow');else if(a==='slide'&&startSlide(P,net.inp))sfx('swing')}
@@ -515,11 +537,12 @@ function netFrame(dt){const P=G.player,inp=readInput();net.inp=inp;
 /* ---------- main loop ---------- */
 let last=performance.now();
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
- try{if(state==='play'&&G&&G.player){
+ try{IN.poll(dt);if(state==='play'&&G&&G.player){
   if(G.hitstop>0)G.hitstop-=dt;
   else if(MODE==='solo'){if(!G.paused){if(!G.player.dead)G.player.input=readInput();sim.update(dt);syncSolo()}}
   else netFrame(dt);
   if(!G.paused)clientTick(dt);
+  if(G)padFeel(G.player);
   for(const m of G.mobs)m.face=(M.a*(m.dx||1)+M.c*(m.dy||0))<0?-1:1;
   render()}else renderTitle(now/1000)}
  catch(e){console.error(e);ctx=mctx;RS=DPR}
@@ -528,7 +551,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
 /* ---------- boons ---------- */
 let pickChoices=[];
 function openPick(ids){pickChoices=ids.map(id=>BOON_BY_ID[id]).filter(Boolean);if(!pickChoices.length)return;G.pickOpen=true;
- $('#cards').innerHTML=pickChoices.map((b,i)=>`<button class="card" data-i="${i}"><i>${esc(b.cat)}</i><b>${esc(b.name)}</b><span>${esc(b.d)}</span><kbd>${i+1}</kbd></button>`).join('');$('#pick').hidden=false;if(MODE==='solo')G.paused=true;MOUSE.down=false;sfx('level')}
+ $('#cards').innerHTML=pickChoices.map((b,i)=>`<button class="card" data-i="${i}"><i>${esc(b.cat)}</i><b>${esc(b.name)}</b><span>${esc(b.d)}</span><kbd>${i+1}</kbd></button>`).join('');$('#pick').hidden=false;if(MODE==='solo')G.paused=true;IN.release();sfx('level')}
 function choose(i){if(!pickChoices[i])return;doAct('boon',i);$('#pick').hidden=true;G.pickOpen=false;if(MODE==='solo')G.paused=!$('#menu').hidden}
 $('#cards').addEventListener('click',e=>{const c=e.target.closest('.card');if(c)choose(+c.dataset.i)});
 
@@ -537,7 +560,7 @@ function renderSheet(){const P=G.player,z=zoneOf(P),cap=ZL[z],w=P.weapon;
  const sk=SKILLS.map(s=>`<div class="sk"><span>${SKN[s]}</span><i><em style="width:${P.skills[s]}%"></em><u style="left:${cap}%"></u></i><b>${P.skills[s].toFixed(1)}</b></div>`).join('');
  const st=STATS.map(s=>`<div class="sk"><span>${STN[s]}</span><i><em style="width:${P.stats[s]}%;background:#8fbf60"></em></i><b>${P.stats[s].toFixed(1)}</b></div>`).join('');
  const saved=MODE==='online'?(prof.guest?'Guest, nothing is saved':'Saved on the server'):(prof.guest?'Guest, nothing is saved':'Profile saves automatically');
- $('#sheet').innerHTML=`<h2>${esc(P.name)}</h2><p class="dim small">${esc(PRESET[P.cls]?.name||'')} · ${saved} · orange tick is this ring's cap (${cap})</p><h3>Skills</h3>${sk}<h3>Stats</h3>${st}<h3>Combat</h3><div class="sk"><span>Hit chance</span><i></i><b>${Math.round(hitChance(P,w)*100)}%</b></div><div class="sk"><span>Dodge</span><i></i><b>${Math.round(dodge(P,false)*100)}%</b></div><div class="sk"><span>Crit</span><i></i><b>${Math.round((.03+P.stats.luck*.003)*100)}%</b></div><div class="sk"><span>Sight</span><i></i><b>${Math.round(sightLen(P))}</b></div><p class="dim small" style="margin-top:10px">I to close</p>`}
+ $('#sheet').innerHTML=`<h2>${esc(P.name)}</h2><p class="dim small">${esc(PRESET[P.cls]?.name||'')} · ${saved} · orange tick is this ring's cap (${cap})</p><h3>Skills</h3>${sk}<h3>Stats</h3>${st}<h3>Combat</h3><div class="sk"><span>Hit chance</span><i></i><b>${Math.round(hitChance(P,w)*100)}%</b></div><div class="sk"><span>Dodge</span><i></i><b>${Math.round(dodge(P,false)*100)}%</b></div><div class="sk"><span>Crit</span><i></i><b>${Math.round((.03+P.stats.luck*.003)*100)}%</b></div><div class="sk"><span>Sight</span><i></i><b>${Math.round(sightLen(P))}</b></div><p class="dim small" style="margin-top:10px">${esc(IN.label('sheet'))} to close</p>`}
 let boardTab='wipe';
 function renderBoard(){const P=G.player;let list;
  if(MODE==='online'){const d=G.boardData;list=d?(boardTab==='wipe'?d.wipe:d.all):[]}
@@ -545,15 +568,15 @@ function renderBoard(){const P=G.player;let list;
  else list=Object.entries(AT).sort((a,b)=>(b[1].k+b[1].pk*5)-(a[1].k+a[1].pk*5)).slice(0,20).map(([n,r])=>[n,r.sk||'',r.k,r.pk,r.d]);
  const rows=list.map(r=>`<tr class="${r[0]===P.name?'me':''}"><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td><td class="n">${r[4]}</td></tr>`);
  const note=MODE==='online'?'All-time records reset when the server restarts, until profiles move to Firebase.':'Rivals are AI adventurers.';
- $('#board').innerHTML=`<h2>Leaderboard</h2><div class="tabs"><button data-t="wipe" aria-pressed="${boardTab==='wipe'}">This wipe</button><button data-t="all" aria-pressed="${boardTab==='all'}">All time</button></div><div class="scroll"><table><thead><tr><th>Name</th><th>Top skills</th><th class="n">Kills</th><th class="n">PK</th><th class="n">Deaths</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="5" class="dim">No records yet</td></tr>'}</tbody></table></div><p class="dim small" style="margin-top:8px">${note} Tab to close.</p>`}
+ $('#board').innerHTML=`<h2>Leaderboard</h2><div class="tabs"><button data-t="wipe" aria-pressed="${boardTab==='wipe'}">This wipe</button><button data-t="all" aria-pressed="${boardTab==='all'}">All time</button></div><div class="scroll"><table><thead><tr><th>Name</th><th>Top skills</th><th class="n">Kills</th><th class="n">PK</th><th class="n">Deaths</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="5" class="dim">No records yet</td></tr>'}</tbody></table></div><p class="dim small" style="margin-top:8px">${note} ${IN.device==='pad'?esc(IN.label('board'))+(boardTab==='wipe'?' for all time.':' to close.'):esc(IN.label('board'))+' to close.'}</p>`}
 $('#board').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){boardTab=b.dataset.t;renderBoard()}});
 
 /* ---------- screens ---------- */
 function hideAll(){['#title','#build','#pick','#dead','#menu','#sheet','#board'].forEach(s=>$(s).hidden=true)}
 const GIVE_UP=['That\'s all for me','Get me out of here!','Please, no more!','I\'d like to speak to the manager','Tell my mother I tried','Nope. Nope. Nope.','I\'m going home','My ancestors weep','Too much blood, not enough me','I have chores, actually','Retreat! Retreat!','I\'ll just lie here','Let me out of this crypt','This was a mistake','I yield! I yield!','Somebody else\'s turn','Mercy, I beg you','I left the oven on','Back to the surface','I need a hug'];
-function openDead(){$('#giveUpBtn').textContent=pick(GIVE_UP);$('#deadBy').textContent=`Slain by ${G.killer||'the dark'}.`;$('#deadWeps').innerHTML=WTYPES.map(t=>`<button data-w="${t}" ${t===prof.wep?'aria-pressed="true"':''}>${WP[t].names[0]}</button>`).join('');$('#dead').hidden=false;MOUSE.down=false}
+function openDead(){$('#giveUpBtn').textContent=pick(GIVE_UP);$('#deadBy').textContent=`Slain by ${G.killer||'the dark'}.`;$('#deadWeps').innerHTML=WTYPES.map(t=>`<button data-w="${t}" ${t===prof.wep?'aria-pressed="true"':''}>${WP[t].names[0]}</button>`).join('');$('#dead').hidden=false;IN.release()}
 $('#deadWeps').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;prof.wep=b.dataset.w;saveProf();doAct('respawn',prof.wep);G.forceSnap=true;$('#dead').hidden=true});
-function openMenu(){$('#menu').hidden=false;if(MODE==='solo')G.paused=true;MOUSE.down=false;syncMenu()}
+function openMenu(){$('#menu').hidden=false;$('#sheet').hidden=true;$('#board').hidden=true;syncPrompts();if(MODE==='solo')G.paused=true;IN.release();syncMenu()}
 function closeMenu(){$('#menu').hidden=true;if(MODE==='solo')G.paused=!$('#pick').hidden}
 function syncMenu(){document.querySelectorAll('#goreSeg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.g===settings.gore));document.querySelectorAll('#viewSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===settings.view));document.querySelectorAll('#diffSeg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===settings.diff));
  $('#goreNote').textContent=['No blood at all.','Blood spatter and pools.','Splatter happy. Everything bursts, gibs fly, the screen gets painted red.'][settings.gore];
@@ -581,7 +604,7 @@ function renderStatus(){const el=$('#srvStatus'),s=statusData;if(!s||s.state==='
  el.innerHTML=`<span class="dot live"></span>${esc(r0?.name||'Crypt of Ash')} · ${n} player${n===1?'':'s'} online${s.rooms.length>1?` in ${s.rooms.length} rooms`:''}${left>0?` · world wipes in ${fmtT(left)}`:''}`}
 setInterval(refreshStatus,30000);setInterval(()=>{if(!$('#title').hidden&&statusData)renderStatus()},1000);
 function startGame(){if(settings.mode==='online')startOnline();else startSolo()}
-function showTitle(){syncMode();refreshStatus();const all=store.get('db.profiles',{}),names=Object.keys(all);$('#profs').innerHTML=names.length?names.map(n=>{const p=all[n];return`<div class="prof"><button data-load="${esc(n)}"><span>${esc(n)}</span><small>${esc(PRESET[p.cls]?.name||'')} · ${esc(SKILLS.slice().sort((a,b)=>p.skills[b]-p.skills[a]).slice(0,2).map(s=>SKN[s]+' '+p.skills[s].toFixed(1)).join(', '))}</small></button><button data-del="${esc(n)}" aria-label="Delete ${esc(n)}">×</button></div>`}).join(''):'<p class="dim small">No saved heroes yet.</p>';$('#title').hidden=false}
+function showTitle(){syncMode();syncPrompts();refreshStatus();const all=store.get('db.profiles',{}),names=Object.keys(all);$('#profs').innerHTML=names.length?names.map(n=>{const p=all[n];return`<div class="prof"><button data-load="${esc(n)}"><span>${esc(n)}</span><small>${esc(PRESET[p.cls]?.name||'')} · ${esc(SKILLS.slice().sort((a,b)=>p.skills[b]-p.skills[a]).slice(0,2).map(s=>SKN[s]+' '+p.skills[s].toFixed(1)).join(', '))}</small></button><button data-del="${esc(n)}" aria-label="Delete ${esc(n)}">×</button></div>`}).join(''):'<p class="dim small">No saved heroes yet.</p>';$('#title').hidden=false}
 $('#profs').addEventListener('click',e=>{const l=e.target.closest('[data-load]'),d=e.target.closest('[data-del]');const all=store.get('db.profiles',{});if(l){prof=all[l.dataset.load];prof.guest=false;startGame()}else if(d){if(d.dataset.confirm){delete all[d.dataset.del];store.set('db.profiles',all);showTitle()}else{d.dataset.confirm='1';d.textContent='Delete?'}}});
 let B=null;
 $('#newProf').addEventListener('submit',e=>{e.preventDefault();const n=$('#pname').value.trim().replace(/\s+/g,' ').slice(0,16);if(!n)return;const all=store.get('db.profiles',{});if(all[n]){prof=all[n];prof.guest=false;startGame();return}openBuild(n,false)});
@@ -602,29 +625,71 @@ $('#weps').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(
 $('#build').addEventListener('input',e=>{const t=e.target;if(t.type!=='range')return;const grp=B[t.dataset.k],keys=t.dataset.k==='skills'?SKILLS:STATS;let v=+t.value;const others=keys.reduce((a,s)=>a+(s===t.dataset.s?0:grp[s]),0);v=Math.min(v,100-others);grp[t.dataset.s]=v;B.cls='custom';syncBuild()});
 $('#enterBtn').onclick=()=>{prof={name:B.name,guest:B.guest,cls:B.cls,skills:{...B.skills},stats:{...B.stats},wep:B.wep,deaths:0};saveProf();startGame()};
 
-/* ---------- keys & mouse ---------- */
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.target.type==='text')return;const k=e.key.toLowerCase();if(state!=='play'||!G)return;
- if(k==='tab'||k===' ')e.preventDefault();
- if(k==='escape'){if(!$('#menu').hidden)closeMenu();else if($('#pick').hidden&&$('#dead').hidden)openMenu();return}
- if(!$('#pick').hidden){if(['1','2','3'].includes(k))choose(+k-1);return}
- if(!$('#menu').hidden)return;
- K[k==='shift'?'shift':k]=true;const P=G.player;
- if(e.repeat)return;
- if(k==='m'){G.showMap=!G.showMap;return}
- if(k==='v'){settings.view=settings.view==='iso'?'top':'iso';saveSettings();resize();clog(`View: ${settings.view==='iso'?'isometric':'top-down'}.`);return}
- if(k==='i'){const s=$('#sheet');s.hidden=!s.hidden;$('#board').hidden=true;if(!s.hidden)renderSheet();return}
- if(k==='tab'){const s=$('#board');s.hidden=!s.hidden;$('#sheet').hidden=true;if(!s.hidden){renderBoard();if(MODE==='online')net.room.send('board')}return}
+/* ---------- keys, mouse and controller ---------- */
+// Keys the game handles itself before bound actions: Esc for the menu, 1–3 for boons. Returns true to stop there.
+function onKeyDown(e){const k=e.key;
+ if(k==='Escape'){if(!$('#osk').hidden){closeOsk();return true}if(!$('#controls').hidden){closeControls();return true}}
+ if(state!=='play'||!G)return true;
+ if(k==='Escape'){if(!$('#menu').hidden)closeMenu();else if($('#pick').hidden&&$('#dead').hidden)openMenu();return true}
+ if(!$('#pick').hidden){if(['1','2','3'].includes(k))choose(+k-1);return true}
+ return !$('#menu').hidden||!$('#controls').hidden}
+function press(a,dev){if(state!=='play'||!G)return;const P=G.player;
+ if(a==='map'){G.showMap=!G.showMap;return}
+ if(a==='view'){settings.view=settings.view==='iso'?'top':'iso';saveSettings();resize();clog(`View: ${settings.view==='iso'?'isometric':'top-down'}.`);return}
+ if(a==='sheet'){const s=$('#sheet');s.hidden=!s.hidden;$('#board').hidden=true;if(!s.hidden)renderSheet();return}
+ if(a==='board'){const s=$('#board');$('#sheet').hidden=true;
+  // On a controller the button steps through: this wipe, all time, closed.
+  if(dev==='pad'&&!s.hidden&&boardTab==='wipe'){boardTab='all';renderBoard();return}
+  if(dev==='pad'&&s.hidden)boardTab='wipe';
+  s.hidden=!s.hidden;if(!s.hidden){renderBoard();if(MODE==='online')net.room.send('board')}return}
  if(P.dead)return;
- const acts={e:'special',r:'ability',' ':'jump',g:'pickup',c:'slide',x:'slide',q:'potH',f:'potM'};if(acts[k])doAct(acts[k])});
-addEventListener('keyup',e=>{const k=e.key.toLowerCase();K[k==='shift'?'shift':k]=false;if(!e.shiftKey)K.shift=false});
-addEventListener('blur',()=>{for(const k in K)K[k]=false;MOUSE.down=false;MOUSE.right=false});
-cv.addEventListener('mousemove',e=>{MOUSE.x=e.clientX;MOUSE.y=e.clientY});
-cv.addEventListener('mousedown',e=>{audioInit();if(e.button===0)MOUSE.down=true;if(e.button===2)MOUSE.right=true});
-addEventListener('mouseup',e=>{if(e.button===0)MOUSE.down=false;if(e.button===2)MOUSE.right=false});
-cv.addEventListener('contextmenu',e=>e.preventDefault());
+ if(['special','ability','jump','pickup','slide','potH','potM'].includes(a))doAct(a)}
+function padStart(){if(!$('#osk').hidden||!$('#controls').hidden)return;if(state!=='play'||!G)return;if(!$('#menu').hidden)closeMenu();else if($('#pick').hidden&&$('#dead').hidden)openMenu()}
+function padBack(root){if(root.id==='osk')closeOsk();else if(root.id==='controls')closeControls();else if(root.id==='menu')closeMenu();else if(root.id==='build')$('#backBtn').click()}
+function onDevice(d){document.body.classList.toggle('pad',d==='pad');syncPrompts();if(G&&!$('#sheet').hidden)renderSheet();if(G&&!$('#board').hidden)renderBoard()}
+// Button names shown in menus follow whichever device was used last.
+function helpText(dev){const L=a=>IN.label(a,dev),or=a=>IN.labels(a,dev).join(' or ');
+ const mv=dev==='pad'?'Left stick move · right stick aim':(()=>{const k=['up','left','down','right'].map(a=>IN.label(a,'kb'));return(k.every(x=>x.length===1)?k.join(''):k.join(' '))+' move · mouse aim'})();
+ return`${mv} · ${L('attack')} attack · ${L('block')} block (tap just before a hit to parry) · ${L('special')} special · ${L('ability')} bonus ability · ${L('jump')} jump (dodges melee) · ${or('slide')} slide (dodges projectiles) · ${L('sprint')} sprint · ${L('pickup')} pick up or swap · ${L('potH')} health potion · ${L('potM')} mana potion · ${L('view')} switch view · ${L('sheet')} character · ${L('board')} leaderboard · ${L('map')} map · ${dev==='pad'?IN.padButtonName(9):'Esc'} menu`}
+function syncPrompts(){const pad=IN.device==='pad';$('#helpText').textContent=helpText(IN.device);
+ $('#inputNote').textContent=pad?`Controller: ${IN.padName||'connected'}. D-pad or left stick to move, ${IN.padButtonName(0)} to choose, ${IN.padButtonName(1)} to go back.`:'Keyboard and mouse, or a controller (press any button on it).'}
+/* ---------- controls screen ---------- */
+let ctlDev='kb',ctlFrom=null,ctlWait=null;
+function openControls(){ctlFrom=!$('#menu').hidden?'menu':'title';$(ctlFrom==='menu'?'#menu':'#title').hidden=true;ctlDev=IN.device;$('#ctlMsg').textContent='';$('#controls').hidden=false;renderControls();$('#ctlTabs [aria-pressed=true]')?.focus()}
+function closeControls(){IN.cancelRebind();ctlWait=null;$('#controls').hidden=true;if(ctlFrom==='menu'&&state==='play'){$('#menu').hidden=false;syncMenu();$('#ctlBtn').focus()}else if(state!=='play'){$('#title').hidden=false;syncPrompts();$('#ctlTitleBtn').focus()}}
+function renderControls(){const pad=ctlDev==='pad';
+ document.querySelectorAll('#ctlTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dev===ctlDev));
+ $('#ctlNote').textContent=pad?(IN.padName?`${IN.padName}. Left stick moves and right stick aims. ${IN.padButtonName(9)} pauses. In menus: D-pad or left stick to move, ${IN.padButtonName(0)} to choose, ${IN.padButtonName(1)} to go back, ${IN.padButtonName(4)} and ${IN.padButtonName(5)} switch tabs.`:'No controller found. Connect one and press any button on it.'):'The mouse aims. Esc opens the menu. 1, 2 and 3 pick a boon.';
+ $('#ctlList').innerHTML=IN.ACTIONS.filter(a=>!(pad&&a.kbOnly)).map(a=>`<div class="bind"><span>${esc(a.name)}</span><button data-bind="${a.id}"${ctlWait===a.id?' class="wait"':''}>${ctlWait===a.id?(pad?'Press a button…':'Press a key or mouse button…'):esc(IN.labels(a.id,ctlDev).join(' or ')||'—')}</button></div>`).join('');
+ $('#padOpts').hidden=!pad;$('#optAssist').checked=settings.aimAssist;$('#optRumble').checked=settings.rumble;
+ document.querySelectorAll('#aimSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===settings.stickAim))}
+$('#ctlTabs').addEventListener('click',e=>{const b=e.target.closest('[data-dev]');if(!b)return;IN.cancelRebind();ctlWait=null;ctlDev=b.dataset.dev;$('#ctlMsg').textContent='';renderControls()});
+$('#ctlList').addEventListener('click',e=>{const b=e.target.closest('[data-bind]');if(!b||ctlWait)return;const id=b.dataset.bind;ctlWait=id;renderControls();$(`[data-bind="${id}"]`).focus();
+ $('#ctlMsg').textContent=ctlDev==='pad'?`Press the button for ${IN.ACTIONS.find(a=>a.id===id).name}. Press ${IN.padButtonName(9)} to cancel.`:`Press the key or mouse button for ${IN.ACTIONS.find(a=>a.id===id).name}. Press Esc to cancel.`;
+ IN.rebind(ctlDev,id,sw=>{ctlWait=null;const name=n=>IN.ACTIONS.find(a=>a.id===n).name;$('#ctlMsg').textContent=sw?`${name(id)} swapped with ${name(sw)}.`:'';renderControls();syncPrompts();$(`[data-bind="${id}"]`)?.focus()})});
+$('#ctlReset').onclick=()=>{IN.cancelRebind();ctlWait=null;IN.reset(ctlDev);$('#ctlMsg').textContent=`${ctlDev==='pad'?'Controller':'Keyboard and mouse'} controls reset.`;renderControls();syncPrompts()};
+$('#ctlDone').onclick=closeControls;
+$('#optAssist').addEventListener('change',e=>{settings.aimAssist=e.target.checked;saveSettings()});
+$('#optRumble').addEventListener('change',e=>{settings.rumble=e.target.checked;saveSettings();if(settings.rumble)IN.rumble(.5,.5,150)});
+$('#aimSeg').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;settings.stickAim=b.dataset.a;saveSettings();renderControls()});
+$('#ctlBtn').onclick=openControls;$('#ctlTitleBtn').onclick=openControls;
+/* ---------- on-screen keyboard for typing a name with a controller ---------- */
+let oskField=null;
+function openOsk(el){oskField=el;$('#oskOut').textContent=el.value||'';$('#osk').hidden=false;$('#oskKeys button').focus()}
+function closeOsk(){$('#osk').hidden=true;if(oskField)oskField.focus();oskField=null}
+$('#oskKeys').innerHTML=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].map(c=>`<button data-k="${c}">${c}</button>`).join('')+'<button data-k=" " class="wide2">Space</button><button data-k="del" class="wide2">Delete</button><button data-k="done" class="primary wide2">Done</button>';
+$('#oskKeys').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b||!oskField)return;const k=b.dataset.k,out=$('#oskOut');let v=out.textContent;
+ if(k==='done'){oskField.value=v.trim();const f=oskField;closeOsk();if(f.id==='pname'&&f.value)$('#newProf button').focus();return}
+ if(k==='del')v=v.slice(0,-1);else if(v.length<16)v+=v.length&&v.slice(-1)!==' '?k.toLowerCase():k;out.textContent=v});
+// Controller feel: a bump when hurt, a sharp buzz on a parry, a long one on death.
+function padFeel(P){if(!settings.rumble||IN.device!=='pad'){G.lastHp=P.hp;G.wasDead=P.dead;return}
+ if(G.lastHp!=null&&P.hp<G.lastHp-.5){const f=clamp((G.lastHp-P.hp)/P.maxHp*4,.15,1);IN.rumble(f,f*.6,90+f*120)}G.lastHp=P.hp;
+ if(P.dead&&!G.wasDead)IN.rumble(1,1,600);G.wasDead=P.dead;
+ for(const f of G.fx)if(f.type==='parry'&&!f._r){f._r=1;if(hyp(f.x-P.x,f.y-P.y)<12)IN.rumble(.4,1,160)}}
 addEventListener('pagehide',()=>{saveProf();saveAT()});
 addEventListener('beforeunload',e=>{if(state==='play'){saveProf();saveAT();e.preventDefault();e.returnValue=''}});
 document.addEventListener('click',()=>audioInit(),{once:true});
+addEventListener('gamepadconnected',()=>{audioInit();syncPrompts()});
 
 /* ---------- boot ---------- */
 // ?debug exposes game state in the console for testing.
