@@ -41,12 +41,16 @@ Each time you work on art:
 5. When you're happy, commit in GitHub Desktop (both `art-src/` and `client/art/` files), push, and open a pull request.
 6. Cloudflare posts a **preview link** on the pull request, so you can try it before it goes live. Merge to publish.
 
-If `npm run art` says it can't find Aseprite, tell it where Aseprite is (Steam installs are found automatically):
+`npm run art` looks for Aseprite in the usual install folders, your Steam libraries and the Windows registry. If it still says it can't find it, tell it where Aseprite is, once:
 
-```
-set ASEPRITE=C:\path\to\Aseprite.exe
-npm run art
-```
+1. Find `Aseprite.exe`. (Steam: right-click Aseprite in your library → **Manage → Browse local files**.)
+2. Shift + right-click `Aseprite.exe` → **Copy as path**.
+3. In PowerShell in the repo folder, type `Set-Content .aseprite-path ` (with a space at the end), paste, and press Enter:
+   ```
+   Set-Content .aseprite-path "C:\Program Files\Aseprite\Aseprite.exe"
+   ```
+
+That saves the path in `.aseprite-path`, which stays on your computer (it isn't committed).
 
 **Without the script:** use Aseprite's **File → Export Sprite Sheet** with these settings, and save the PNG and JSON into `client/art/` with the slot's name:
 
