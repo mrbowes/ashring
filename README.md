@@ -53,6 +53,14 @@ To deploy automatically on every push to `main`, create a deploy token (`fly tok
 
 `fly.toml` stops the machine when nobody is connected and starts it again on the next visit, which keeps a small game inside Fly's free $5 a month. The first player after a quiet spell waits a few seconds.
 
+### Check the live server
+
+```sh
+npm run smoke -- https://ashring.fly.dev
+```
+
+Joins two test players, walks one around, and reports PASS or FAIL for: joining, both in the same room, world seed, snapshots, seeing each other, movement, monsters and the leaderboard.
+
 ### Web client on Cloudflare
 
 The client is static files served by a Cloudflare Worker. `wrangler.jsonc` points it at `client/dist`. Connect the repo under **Workers & Pages → Create → Import a repository**, then use:
