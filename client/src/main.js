@@ -15,6 +15,8 @@ const SERVER_URL=import.meta.env.VITE_SERVER_URL||`${location.protocol==='https:
 const HAS_SERVER=!!import.meta.env.VITE_SERVER_URL||['localhost','127.0.0.1'].includes(location.hostname);
 const settings=Object.assign({gore:1,music:true,sfx:true,shake:true,fast:false,view:'top',diff:1,mode:HAS_SERVER?'online':'solo'},store.get('db.settings',{}));
 if(!settings.v3){settings.view='top';settings.v3=1;store.set('db.settings',settings)}
+// A build with no game server (the Claude artifact, or a plain file) can only play Solo.
+if(!HAS_SERVER)settings.mode='solo';
 const saveSettings=()=>store.set('db.settings',settings);
 let MODE='solo',sim=null,net=null;
 
@@ -535,7 +537,7 @@ $('#giveUpBtn').onclick=leaveToTitle;
 $('#quitBtn').onclick=()=>{saveProf();saveAT();const r=net?.room;state='title';G=null;MODE='solo';net=null;hideAll();showTitle();if(r)r.leave()};
 
 /* ---------- title & build ---------- */
-function syncMode(){document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===settings.mode));$('#modeNote').textContent=settings.mode==='online'?'Join a shared room of up to 50 players. PvP outside the 50 ring.':'Play offline against AI rivals. Nothing leaves your browser.'}
+function syncMode(){$('#modeSeg').parentElement.hidden=!HAS_SERVER;document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===settings.mode));$('#modeNote').textContent=settings.mode==='online'?'Join a shared room of up to 50 players. PvP outside the 50 ring.':'Play offline against AI rivals. Nothing leaves your browser.'}
 $('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;settings.mode=b.dataset.m;saveSettings();syncMode();showNetErr('');refreshStatus()});
 /* ---------- server status on the title screen (read from the website, never from the game server) ---------- */
 let statusData=null;
