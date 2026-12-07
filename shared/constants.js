@@ -8,12 +8,25 @@ export const hyp=Math.hypot;
 export const angDiff=(a,b)=>{let d=(a-b)%TAU;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;return d};
 export const hash=(i,j)=>{const s=Math.sin(i*127.1+j*311.7)*43758.5453;return s-Math.floor(s)};
 export const ZL=[50,60,70,80,90,100];
-export const RAD=[0,420,900,1420,1980,2580,3240];
+export const RAD=[0,700,1500,2400,3400,4500,5700];
 export const WH=14,DOORW=64,WALLH=66,TILE=56;
 export const ZNAME=['The Ossuary','Goblin Warrens','Drowned Crypt','Iron Catacombs','The Hellforge','Throne of Ruin'];
-export const ZFLOOR=[['#2a2521','#2e2823','#25211d','#312a25'],['#21251c','#252a1f','#1d2119','#282d21'],['#1c2327','#20282d','#182024','#242c31'],['#282321','#2c2724','#231f1d','#302a26'],['#2c1815','#321b17','#261412','#381e19'],['#1f1722','#241b28','#1a131d','#28202e']];
-export const ZWALL=[null,['#4a4038','#6b5e52'],['#3f4536','#5f6852'],['#36444b','#55666e'],['#4a3f3a','#6e5f57'],['#4a2420','#73372f'],['#2f2436','#4d3b58']];
-export const ZCOUNT=[16,22,26,28,28,26];
+export const ZFLOOR=[['#2b2b2b','#303030','#262626','#343434'],['#2f2a2a','#342d2d','#292525','#383030'],['#352626','#3c2929','#2e2121','#422c2c'],['#3b1f1f','#432323','#341b1b','#4a2626'],['#421819','#4c1b1c','#3a1415','#541e1f'],['#4a0f12','#560f14','#3f0b0e','#601218']];
+export const ZWALL=[null,['#4a4a4a','#6a6a6a'],['#504242','#725a5a'],['#563939','#7a4d4d'],['#5c2f2f','#804141'],['#5f2324','#86302f'],['#5a1418','#80202a']];
+export const ZCOUNT=[28,45,55,62,66,66];
+// Doorways in each wall (wall 1 is between the 50 and 60 rings). Bigger rings get more.
+export const DOORS=[0,2,2,3,3,4];
+// One cover obstacle per this many square units of floor.
+export const OBS_DENSITY=60000;
+// Cover obstacles by ring. Each ring is stranger and more grotesque than the last.
+export const ZOBS=[
+ [{k:'pillar',r:[20,28]},{k:'tomb',r:[16,22]},{k:'bones',r:[18,26]},{k:'column',r:[22,30]}],
+ [{k:'pillar',r:[20,28]},{k:'cage',r:[20,26]},{k:'sarc',r:[22,30]},{k:'tomb',r:[16,22]}],
+ [{k:'ribs',r:[26,36]},{k:'altar',r:[22,30]},{k:'fleshpillar',r:[20,28]},{k:'cage',r:[20,26]}],
+ [{k:'spike',r:[16,22]},{k:'maiden',r:[20,26]},{k:'hooks',r:[22,28]},{k:'ribs',r:[26,36]}],
+ [{k:'eyestalk',r:[20,28]},{k:'tumor',r:[24,36]},{k:'teeth',r:[22,30]},{k:'spike',r:[16,22]}],
+ [{k:'heart',r:[28,40]},{k:'faces',r:[22,30]},{k:'spine',r:[20,28]},{k:'eyestalk',r:[20,28]},{k:'tumor',r:[24,36]}],
+];
 export const SKILLS=['swords','macing','archery','magery','healing','sight'];
 export const SKN={swords:'Swords',macing:'Macing',archery:'Archery',magery:'Magery',healing:'Healing',sight:'Sight'};
 export const SKD={swords:'better on flesh',macing:'better on armor',archery:'ranged weapons',magery:'staves and spells',healing:'potions and regen',sight:'vision range'};

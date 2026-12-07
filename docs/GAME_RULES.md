@@ -20,15 +20,15 @@ There is no win condition. It's a sandbox until the next wipe, ranked by the lea
 
 | Ring | Name | Outer edge (world units) | Monsters |
 |---|---|---|---|
-| 50 | The Ossuary | 420 | 16 |
-| 60 | Goblin Warrens | 900 | 22 |
-| 70 | Drowned Crypt | 1420 | 26 |
-| 80 | Iron Catacombs | 1980 | 28 |
-| 90 | The Hellforge | 2580 | 28 |
-| 100 | Throne of Ruin | 3240 | 26 |
+| 50 | The Ossuary | 700 | 28 |
+| 60 | Goblin Warrens | 1500 | 45 |
+| 70 | Drowned Crypt | 2400 | 55 |
+| 80 | Iron Catacombs | 3400 | 62 |
+| 90 | The Hellforge | 4500 | 66 |
+| 100 | Throne of Ruin | 5700 | 66 |
 
 - A wall separates each pair of neighbouring rings.
-- Each of those walls has **two doorways**, about 128 units wide, placed at random angles every wipe. Torches mark them, and you can see their glow from far off.
+- Each wall has doorways about 128 units wide, spread around it at random every wipe. Bigger walls have more: **2** between the 50/60 and 60/70 rings, **3** at 70/80 and 80/90, and **4** at 90/100. Torches mark them, and you can see their glow from far off.
 - The outer wall of the 100 ring has no doors.
 - **The 50 ring is a safe zone.** Players can't hurt each other there. Monsters still attack.
 - Monsters stay inside the ring they spawned in. A doorway is an escape route.
@@ -37,7 +37,26 @@ There is no win condition. It's a sandbox until the next wipe, ranked by the lea
   - Cone half-angle is 0.62 + 0.003 × Sight radians, about 36° at Sight 0.
   - The light around you has a radius of about 135.
   - Monsters' eyes glow in the dark.
-- **Wipe:** every 2 hours the doors move, all monsters and items are cleared, everyone respawns in the 50 ring, and the per-wipe leaderboard resets.
+- **Look of each ring:** colour shifts from pure grey to deep blood red as you go out.
+  - 50: grey stone, bones and skulls.
+  - 60: grey with red stains and smears.
+  - 70: reddish stone with dark veins and bone.
+  - 80: deeper red, drain grates oozing blood, teeth.
+  - 90: flesh growing over the floor, pustules, red veins.
+  - 100: blood pools, watching eyes, dripping ceilings, and the whole screen pulses like a heartbeat.
+  - Blood drips from above from the 80 ring outward.
+- **Cover obstacles:** every ring is scattered with obstacles you can hide behind, about one per 60,000 square units of floor, placed fresh every wipe.
+  - They block movement, arrows, bolts and spells for everyone. Fire Nova fireballs burst on them.
+  - Each ring has its own, stranger the deeper you go:
+    - 50: pillars, broken columns, tombstones, bone piles.
+    - 60: blood-stained pillars, cages with skeletons, sarcophagi, tombstones.
+    - 70: giant ribcages, bloody altars, stone pillars overgrown with flesh, cages.
+    - 80: impaled corpses on spikes, iron maidens, meat-hook racks, ribcages.
+    - 90: fleshy stalks covered in eyes, pulsing tumors, mounds of teeth, spikes.
+    - 100: giant beating hearts, pillars of screaming faces, spine obelisks, eyestalks, tumors.
+  - Doorways and the spawn area are always kept clear, and obstacles leave walking gaps between them.
+  - The same layout is built from one random seed on the server and in every browser.
+- **Wipe:** every 2 hours the doors and obstacles move, all monsters and items are cleared, everyone respawns in the 50 ring, and the per-wipe leaderboard resets.
 
 ## 3. Characters
 
@@ -166,6 +185,18 @@ base damage × (0.4 + skill/100) × (1 + 0.15 × weapon level) × (1 + 0.2 × Mi
 | Sprint | Shift | ×1.6 speed. Uses 20 stamina/s. |
 | Jump | Space | 10 stamina. About 0.65 s in the air. **Melee attacks miss you in the air.** You pass over monsters. |
 | Slide | C or X | 15 stamina, 0.9 s cooldown. A 0.36 s dash at 2.7× base speed. **Projectiles pass over you.** You pass through monsters and can't attack. |
+| Block | Hold right click | See below. You move at half speed, can't attack, sprint, jump or slide. |
+
+**Blocking and parrying**
+- Starting a block costs 8 stamina. Holding it drains 6 stamina a second, and you don't regain stamina while blocking. You need at least 5 stamina to start.
+- A block covers hits from in front of you, within about 72° either side of where you aim. That includes monster swings, arrows and spells, and other players' attacks.
+- **Blocked hit:** you take 20% of the damage and your armor isn't used, but you lose stamina equal to half the hit's full damage.
+- **Guard break:** if a hit or the drain takes your stamina to 0, your guard breaks. You can't block for 0.8 s.
+- **Parry:** if a hit lands within **0.22 s** of you starting the block, you parry it.
+  - You take no damage and get 10 stamina back.
+  - Every enemy within 190 units, in all directions, is thrown back 120 units and takes double the hit's damage (at least 20), increased by your Strength. Monsters are stunned for 0.6 s and their swings are cancelled.
+  - Enemy arrows and spells within that radius are turned around and fly back at double strength.
+  - One block can parry only one hit. Tapping again costs another 8 stamina, so spamming drains you.
 
 ## 10. Monsters
 
@@ -290,6 +321,7 @@ base damage × (0.4 + skill/100) × (1 + 0.15 × weapon level) × (1 + 0.2 × Mi
 | WASD | Move |
 | Mouse | Aim |
 | Left click | Attack (hold to keep attacking) |
+| Right click | Block (hold). Tap just before a hit lands to parry. |
 | E | Weapon special |
 | R | Temporary ability from a boon |
 | Space | Jump |

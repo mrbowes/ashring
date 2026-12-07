@@ -5,7 +5,7 @@ import {
   MT, ZMOBS, BOSSPRE, PRESET, BOTNAMES, BOT_PALETTES, DIFF, RAB, BOONS, BOON_BY_ID, zoneIdx, zoneOf, sightLen, coneHalf,
   hitChance, dodge,
 } from './constants.js';
-import { inDoor, wallResolve, moveEntity, clampBand, steer, humanMove, startJump, startSlide } from './geo.js';
+import { inDoor, wallResolve, moveEntity, clampBand, steer, humanMove, startJump, startSlide, buildGeo, blockedByObs, BLOCK } from './geo.js';
 
 export const WIPE_SECONDS = 7200;
 
@@ -24,8 +24,8 @@ export function createSim(envIn = {}, opts = {}) {
   const ann = (s, c = '#ff4d4d') => env.ann(s, c);
   const floatText = (e, s, c, size = 18) => env.text(e.x, e.y, 44 * (e.scale || 1), s, c, size);
   const sfx = (n, e) => env.sfx(n, e ? e.x : 0, e ? e.y : 0);
-  const newDoors = () => { W.doors = [null]; for (let i = 1; i <= 5; i++) { const a0 = rnd(TAU); W.doors[i] = [{ a: a0 }, { a: a0 + rnd(1.7, TAU - 1.7) }]; } };
-  const mv = (e, dx, dy) => moveEntity(e, dx, dy, W.doors);
+  const newDoors = () => { W.seed = (Math.random() * 2 ** 31) | 0; W.geo = buildGeo(W.seed); W.doors = W.geo.doors; };
+  const mv = (e, dx, dy) => moveEntity(e, dx, dy, W.geo);
 
   /* ---------- entities ---------- */
   function recalc(h) { const s = h.stats; h.maxHp = 80 + s.str * 1.2; h.maxMana = 30 + s.int * 1.4; h.maxStam = 60 + s.dex * .5 + s.str * .3; }
@@ -35,7 +35,7 @@ export function createSim(envIn = {}, opts = {}) {
     h.buffs = { might: 0, haste: 0, fleet: 0, manaT: 0, regenT: 0 }; h.rAb = null; h.blades = 0; h.bladeA = 0; h.bladeT = 0;
     recalc(h); h.hp = h.maxHp; h.mana = h.maxMana; h.stam = h.maxStam;
     h.cd = h.spCd = h.rCd = h.potCd = 0; h.z = 0; h.vz = 0; h.slideT = 0; h.slideCd = 0; h.target = null; h.grudge = null;
-    h.swing = 0; h.respawn = 0; h.wp = null; h.killer = null;
+    h.swing = 0; h.respawn = 0; h.wp = null; h.killer = null; h.blocking = false; h.blockT0 = -99; h.guardT = 0;
   }
   function addPlayer(p) {
     const name = uniqueName(p.name);
@@ -69,7 +69,7 @@ export function createSim(envIn = {}, opts = {}) {
       dmg: T.dmg * (1 + z * .35) * (boss ? 1.6 : 1), spd: T.spd * (boss ? .9 : 1), armor: Math.round((T.armor || 0) * (1 + z * .25) * (boss ? 2 : 1)),
       ranged: T.ranged, range: T.range, flesh: T.flesh, blood: T.blood || '#8a0a10', cd: rnd(1), wind: 0, stun: 0, boss, scale: (T.scale || 1) * (boss ? 1.55 : 1),
       pal: T.pal, spr: T.spr || 'hum', magic: T.magic, float: T.float, aggro: 360 + z * 40 + (boss ? 120 : 0), wp: null, wpT: 0, face: 1, walk: rnd(10), act: false };
-    m.armorMax = m.armor; W.mobs.push(m); if (boss) ann(`${m.name} stirs in the ${ZL[z]} ring`, '#ff9a3a'); return m;
+    m.armorMax = m.armor; clampBand(m, W.geo); W.mobs.push(m); if (boss) ann(`${m.name} stirs in the ${ZL[z]} ring`, '#ff9a3a'); return m;
   }
   function populate() { for (let z = 0; z < 6; z++) for (let n = 0; n < ZCOUNT[z]; n++) spawnMob(z, false); }
   function start() { newDoors(); BOTNAMES.filter(n => n !== opts.reserve).slice(0, bots).forEach((n, i) => W.humans.push(makeBot(i, n))); populate(); }
@@ -104,17 +104,42 @@ export function createSim(envIn = {}, opts = {}) {
     if (t.kind === 'm') {
       if (t.armor > 0) { if (o.magic) dmg *= .8; else { dmg *= o.mace ? .8 : .5; t.armor = Math.max(0, t.armor - (o.mace ? 3 : 1)); if (t.armor === 0) floatText(t, 'armor broken', '#c9c9c9', 15); } }
       t.hp -= dmg; if (src && src.isPlayer) env.me(src, 'hitstop', o.crit ? .07 : .03); if (src && src.kind === 'h') t.aggroBy = src;
-      const ka = o.dirA ?? Math.atan2(t.y - (src ? src.y : 0), t.x - (src ? src.x : 0)), kb = t.boss ? 2 : 6; t.x += Math.cos(ka) * kb; t.y += Math.sin(ka) * kb; clampBand(t);
+      const ka = o.dirA ?? Math.atan2(t.y - (src ? src.y : 0), t.x - (src ? src.x : 0)), kb = t.boss ? 2 : 6; t.x += Math.cos(ka) * kb; t.y += Math.sin(ka) * kb; clampBand(t, W.geo);
       env.hit(t, o.crit ? 7 : 4, ka); floatText(t, Math.round(dmg) + (o.crit ? '!' : ''), o.crit ? '#ffcc33' : '#f3e6cc', o.crit ? 24 : 18); sfx('hit', t);
       if (t.hp <= 0) killMob(t, src);
     } else {
       if (src && src.kind === 'm') dmg *= DIFF[env.diff()]?.m ?? 1.5;
       dmg *= o.magic ? 1 - Math.min(.35, t.stats.int * .0025) : 1 - Math.min(.3, t.stats.str * .002);
-      if (t.armor > 0) { dmg *= .55; t.armor--; if (t.armor === 0) log(t, 'Your armor shatters!', '#ff7a7a'); }
+      let blocked = false;
+      if (t.blocking && src && !o.parry) {
+        const toSrc = o.dirA != null ? o.dirA + Math.PI : Math.atan2(src.y - t.y, src.x - t.x);
+        if (Math.abs(angDiff(toSrc, t.aim)) < BLOCK.arc) {
+          if (W.t - t.blockT0 <= BLOCK.parryWindow) { parry(t, dmg); return; }
+          blocked = true; t.stam -= dmg * BLOCK.staminaPerDmg; dmg *= 1 - BLOCK.reduce; floatText(t, 'blocked', '#c9d2dc', 15); sfx('block', t);
+          if (t.stam <= 0) guardBreak(t);
+        }
+      }
+      if (!blocked && t.armor > 0) { dmg *= .55; t.armor--; if (t.armor === 0) log(t, 'Your armor shatters!', '#ff7a7a'); }
       t.hp -= dmg; env.hit(t, 4, o.dirA); floatText(t, Math.round(dmg), '#ff5544');
       if (t.isPlayer) env.me(t, 'hurt', 0);
       if (t.hp <= 0) killHuman(t, src);
     }
+  }
+  function guardBreak(h) { h.stam = 0; h.blocking = false; h.guardT = BLOCK.guardBreak; floatText(h, 'guard broken', '#ff9a6a', 16); }
+  // A block started just before a hit lands turns into a parry: no damage, every enemy nearby is
+  // thrown back and takes the hit back at double strength, and nearby shots are turned around.
+  function parry(t, dmg) {
+    t.blockT0 = -99; t.stam = Math.min(t.maxStam, t.stam + 10);
+    const reflect = Math.max(20, dmg * 2) * (1 + t.stats.str / 150), R = BLOCK.parryRadius;
+    for (const e of targets(t)) {
+      if (hyp(e.x - t.x, e.y - t.y) > R + e.rad) continue; const a = Math.atan2(e.y - t.y, e.x - t.x);
+      if (e.kind === 'm') { e.x += Math.cos(a) * BLOCK.parryKnock; e.y += Math.sin(a) * BLOCK.parryKnock; clampBand(e, W.geo); e.stun = Math.max(e.stun, .6); e.wind = 0; }
+      else mv(e, Math.cos(a) * BLOCK.parryKnock, Math.sin(a) * BLOCK.parryKnock);
+      dealDamage(e, reflect, t, { dirA: a, parry: true });
+    }
+    for (const p of W.proj) if (p.enemy && hyp(p.x - t.x, p.y - t.y) < R) { p.enemy = false; p.owner = t; p.vx *= -1.2; p.vy *= -1.2; p.life = 1; p.w = { ...t.weapon }; p.forced = true; p.mult = 2; p.hit = new Set(); p.pierce = 0; }
+    floatText(t, 'PARRY!', '#ffe08a', 26); env.fx({ type: 'parry', x: t.x, y: t.y, r: R, t: .45, max: .45, c: '#ffe08a' });
+    env.me(t, 'hitstop', .14); env.me(t, 'shake', 10); sfx('parry', t);
   }
   function rewardKill(h) { h.hp = h.maxHp; h.armor = h.armorMax; h.weapon.lvl++; if (h.isPlayer) { log(h, `You are healed and your armor mended. Your ${WP[h.weapon.type].names[h.weapon.tier]} grows to +${h.weapon.lvl}.`, '#ffd36b'); env.me(h, 'level', 0); } }
   function bumpBoon(h) { if (!h.isPlayer) return; h.killProg++; if (h.killProg >= h.killsTo && !h.boons) offerBoons(h); }
@@ -159,7 +184,7 @@ export function createSim(envIn = {}, opts = {}) {
 
   /* ---------- actions ---------- */
   function humanAttack(h) {
-    if (h.cd > 0 || h.dead || h.slideT > 0) return; const w = h.weapon, Wd = WP[w.type];
+    if (h.cd > 0 || h.dead || h.slideT > 0 || h.blocking) return; const w = h.weapon, Wd = WP[w.type];
     if (w.type === 'staff') { if (h.mana < 4) return; h.mana -= 4; } else { const c = w.type === 'bow' ? 3 : 6; if (h.stam < c) return; h.stam -= c; }
     h.cd = Wd.cd / (1 + .12 * h.buffs.haste);
     if (Wd.melee) {
@@ -232,9 +257,14 @@ export function createSim(envIn = {}, opts = {}) {
   function inCone(h, e) { const d = hyp(e.x - h.x, e.y - h.y); return d < sightLen(h) && Math.abs(angDiff(Math.atan2(e.y - h.y, e.x - h.x), h.aim)) < coneHalf(h); }
   function playerTick(h, dt) {
     const inp = h.input; h.aim = inp.a;
-    const { step } = humanMove(h, inp, dt, W.doors);
+    h.guardT = (h.guardT || 0) - dt;
+    const want = !!inp.bl && h.slideT <= 0 && !(h.z > 0) && h.guardT <= 0;
+    if (want && !h.blocking && h.stam >= BLOCK.minStam) { h.blocking = true; h.blockT0 = W.t; h.stam -= BLOCK.tapCost; }
+    else if (!want && h.blocking) h.blocking = false;
+    if (h.blocking) { h.stam -= BLOCK.drain * dt; if (h.stam <= 0) guardBreak(h); }
+    const { step } = humanMove(h, inp, dt, W.geo);
     if (step && !(h.slideT > 0)) { h.moveAcc += step; if (h.moveAcc > 320) { h.moveAcc = 0; statGain(h, 'speed', h.sprinting ? .5 : .25); statGain(h, 'dex', .08); } }
-    if (inp.at) humanAttack(h);
+    if (inp.at && !h.blocking) humanAttack(h);
     h.seenT -= dt; if (h.seenT <= 0) { h.seenT = 4; if (W.mobs.some(m => inCone(h, m))) gainSkill(h, 'sight', null, .3); }
   }
   function humanTick(h, dt) {
@@ -242,7 +272,7 @@ export function createSim(envIn = {}, opts = {}) {
     const s = h.stats, b = h.buffs, rm = b.regenT > 0 ? 4 : 1, mm = b.manaT > 0 ? 3 : 1; b.regenT -= dt; b.manaT -= dt;
     h.hp = Math.min(h.maxHp, h.hp + (.25 + s.str * .007 + s.int * .004 + h.skills.healing * .012) * rm * dt);
     h.mana = Math.min(h.maxMana, h.mana + (1.4 + s.int * .05 + s.luck * .02) * mm * dt);
-    if (!h.sprinting) h.stam = Math.min(h.maxStam, h.stam + (10 + s.dex * .15) * dt); h.stam = Math.max(0, h.stam);
+    if (!h.sprinting && !h.blocking) h.stam = Math.min(h.maxStam, h.stam + (10 + s.dex * .15) * dt); h.stam = Math.max(0, h.stam);
     if (h.isPlayer) { h.regT += dt; if (h.regT > 6) { h.regT = 0; if (h.hp < h.maxHp * .95) gainSkill(h, 'healing', null, .5); } }
     if (h.blades > 0) { h.blades -= dt; h.bladeA += dt * 6; h.bladeT -= dt; if (h.bladeT <= 0) { h.bladeT = .2; const bp = bestPow(h); for (let k = 0; k < 6; k++) { const a = h.bladeA + k * TAU / 6, bx = h.x + Math.cos(a) * 72, by = h.y + Math.sin(a) * 72; for (const t of targets(h)) if (hyp(t.x - bx, t.y - by) < t.rad + 16) dealDamage(t, 10 * bp, h, { dirA: a }); } } }
   }
@@ -290,19 +320,20 @@ export function createSim(envIn = {}, opts = {}) {
       if (!m.wp || m.wpT <= 0 || hyp(m.wp[0] - m.x, m.wp[1] - m.y) < 20) { const a = Math.atan2(m.y, m.x) + rnd(-.3, .3), r = rnd(m.z ? RAD[m.z] + 40 : 40, RAD[m.z + 1] - 40); m.wp = [Math.cos(a) * r, Math.sin(a) * r]; m.wpT = rnd(3, 7); }
       const d = hyp(m.wp[0] - m.x, m.wp[1] - m.y) || 1; vx = (m.wp[0] - m.x) / d; vy = (m.wp[1] - m.y) / d; sp *= .35; m.dx = vx; m.dy = vy;
     }
-    m.moving = !!(vx || vy); m.x += vx * sp * dt; m.y += vy * sp * dt; clampBand(m);
+    m.moving = !!(vx || vy); m.x += vx * sp * dt; m.y += vy * sp * dt; clampBand(m, W.geo);
   }
   function separate() {
     const act = W.mobs.filter(m => m.act && !m.dead);
     for (let i = 0; i < act.length; i++) { const a = act[i]; for (let j = i + 1; j < act.length; j++) { const b = act[j], dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy), mn = a.rad + b.rad; if (d < mn && d > 0) { const p = (mn - d) / 2 / d; a.x -= dx * p; a.y -= dy * p; b.x += dx * p; b.y += dy * p; } } }
-    for (const h of W.humans) { if (h.dead || h.slideT > 0 || h.z > 12) continue; for (const m of act) { const dx = h.x - m.x, dy = h.y - m.y, d = hyp(dx, dy), mn = h.rad + m.rad; if (d < mn && d > 0) { const p = (mn - d) / d; h.pr = hyp(h.x, h.y); h.x += dx * p * .6; h.y += dy * p * .6; m.x -= dx * p * .4; m.y -= dy * p * .4; wallResolve(h, W.doors); } } }
-    for (const m of act) clampBand(m);
+    for (const h of W.humans) { if (h.dead || h.slideT > 0 || h.z > 12) continue; for (const m of act) { const dx = h.x - m.x, dy = h.y - m.y, d = hyp(dx, dy), mn = h.rad + m.rad; if (d < mn && d > 0) { const p = (mn - d) / d; h.pr = hyp(h.x, h.y); h.x += dx * p * .6; h.y += dy * p * .6; m.x -= dx * p * .4; m.y -= dy * p * .4; wallResolve(h, W.geo); } } }
+    for (const m of act) clampBand(m, W.geo);
   }
   function explode(p) { p.exploded = true; for (const t of targets(p.owner)) if (hyp(t.x - p.x, t.y - p.y) < p.splash + t.rad) resolveHit(p.owner, t, { forced: true, mult: p.mult, w: p.w }); env.fx({ type: 'blast', x: p.x, y: p.y, r: p.splash, t: .3, max: .3, c: '#ff8a2a' }); sfx('boom', p); }
   function projTick(dt) {
     for (const p of W.proj) {
       const pr = hyp(p.x, p.y); p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; const r = hyp(p.x, p.y), a = Math.atan2(p.y, p.x);
       for (let i = 1; i <= 6; i++) { const Wr = RAD[i]; if ((pr - Wr) * (r - Wr) <= 0 && !(i < 6 && inDoor(W.doors, i, a, 0))) { p.life = 0; p.wall = true; break; } }
+      if (p.life > 0 && blockedByObs(W.geo, p.x, p.y, p.rad * .5)) { p.life = 0; p.wall = true; }
       if (p.life > 0) {
         if (p.enemy) { for (const h of W.humans) { if (h.dead || h.slideT > 0) continue; if (hyp(h.x - p.x, h.y - p.y) < h.rad + p.rad) { if (Math.random() < dodge(h, true)) floatText(h, 'dodge', '#9fd8ff', 16); else dealDamage(h, p.dmg * rnd(.85, 1.15), p.owner, { magic: p.magic, dirA: Math.atan2(p.vy, p.vx) }); p.life = 0; break; } } }
         else for (const t of targets(p.owner)) { if (p.hit.has(t)) continue; if (hyp(t.x - p.x, t.y - p.y) < t.rad + p.rad) { p.hit.add(t); if (p.splash) { explode(p); p.life = 0; break; } resolveHit(p.owner, t, { forced: p.forced, mult: p.mult, w: p.w }); if (--p.pierce < 0) { p.life = 0; break; } } }

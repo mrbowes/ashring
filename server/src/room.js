@@ -42,7 +42,7 @@ export class AshRoom extends Room {
     this.onMessage('in', (client, m) => {
       const h = this.byClient.get(client.sessionId); if (!h || !m) return;
       const mx = clamp(+m.mx || 0, -1, 1), my = clamp(+m.my || 0, -1, 1);
-      h.input = { mx, my, sp: m.sp ? 1 : 0, at: m.at ? 1 : 0, a: Number.isFinite(+m.a) ? +m.a : h.input.a, tx: +m.tx || 0, ty: +m.ty || 0 };
+      h.input = { mx, my, sp: m.sp ? 1 : 0, at: m.at ? 1 : 0, bl: m.bl ? 1 : 0, a: Number.isFinite(+m.a) ? +m.a : h.input.a, tx: +m.tx || 0, ty: +m.ty || 0 };
     });
     this.onMessage('act', (client, m) => {
       const h = this.byClient.get(client.sessionId); if (!h || !m) return;
@@ -71,7 +71,7 @@ export class AshRoom extends Room {
     this.sim.removePlayer(h); this.byClient.delete(client.sessionId);
   }
 
-  worldMsg(h) { const W = this.sim.W; return { id: h.id, name: h.name, doors: W.doors.slice(1).map(ds => ds.map(d => f2(d.a))), t: W.t, wipeAt: W.wipeAt, wiped: !!this.wiped }; }
+  worldMsg(h) { const W = this.sim.W; return { id: h.id, name: h.name, seed: W.seed, doors: W.doors.slice(1).map(ds => ds.map(d => f2(d.a))), t: W.t, wipeAt: W.wipeAt, wiped: !!this.wiped }; }
 
   board() {
     const W = this.sim.W;
@@ -94,7 +94,7 @@ export class AshRoom extends Room {
     for (const o of W.humans) {
       if (o !== me && !near(o)) continue;
       hs.push([o.id, r(o.x), r(o.y), f2(o.aim), r(o.z || 0), o.slideT > 0 ? f2(Math.atan2(o.slideY, o.slideX)) : null, o.moving ? 1 : 0, o.dead ? 1 : 0,
-        f2(o.hp / o.maxHp), f2(o.swing), o.weapon.type, o.weapon.tier, o.blades > 0 ? 1 : 0, o.name, o.pal, o.cls, o.isPlayer ? 1 : 0]);
+        f2(o.hp / o.maxHp), f2(o.swing), o.weapon.type, o.weapon.tier, o.blades > 0 ? 1 : 0, o.name, o.pal, o.cls, o.isPlayer ? 1 : 0, o.blocking ? 1 : 0]);
     }
     for (const m of W.mobs) {
       if (!near(m)) continue;

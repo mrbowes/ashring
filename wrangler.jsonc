@@ -1,0 +1,14 @@
+// Cloudflare Workers config for the Ashring web client (static files only).
+// The game server runs separately on Fly.io; see README.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Must match the Worker's name in the Cloudflare dashboard.
+  "name": "ashring",
+  "compatibility_date": "2026-12-06",
+  // The built client (`npm run build` writes it here).
+  "assets": {
+    "directory": "./client/dist"
+  },
+  // Required by `npx wrangler preview`, which builds a preview for each pull request.
+  "previews": {}
+}

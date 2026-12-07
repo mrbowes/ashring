@@ -53,20 +53,19 @@ To deploy automatically on every push to `main`, create a deploy token (`fly tok
 
 `fly.toml` stops the machine when nobody is connected and starts it again on the next visit, which keeps a small game inside Fly's free $5 a month. The first player after a quiet spell waits a few seconds.
 
-### Web client on Cloudflare Pages
+### Web client on Cloudflare
 
-In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, pick this repo, then:
+The client is static files served by a Cloudflare Worker. `wrangler.jsonc` points it at `client/dist`. Connect the repo under **Workers & Pages → Create → Import a repository**, then use:
 
 | Setting | Value |
 |---|---|
-| Framework preset | None |
 | Build command | `npm run build` |
-| Build output directory | `client/dist` |
-| Root directory | (leave empty) |
-| Environment variable `VITE_SERVER_URL` | `https://<app-name>.fly.dev` |
-| Environment variable `NODE_VERSION` | `22` |
+| Deploy command | `npx wrangler deploy` |
+| Non-production branch deploy command | `npx wrangler preview` |
+| Build variable `VITE_SERVER_URL` | `https://ashring.fly.dev` |
+| Build variable `NODE_VERSION` | `22` |
 
-Every pull request then gets its own preview URL for playtesting.
+The Worker's name in the dashboard must match `name` in `wrangler.jsonc` (`ashring`). Every pull request gets its own preview URL for playtesting.
 
 ## Status and next steps
 
