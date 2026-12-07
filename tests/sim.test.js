@@ -36,3 +36,47 @@ test('players cannot walk through a ring wall away from its doors', () => {
   for (let i = 0; i < 60; i++) sim.update(.05);
   assert.ok(hyp(p.x, p.y) < RAD[1], 'player passed through the 50/60 wall');
 });
+
+import { buildGeo, blockedByObs } from '../shared/geo.js';
+import { BLOCK } from '../shared/geo.js';
+
+test('the same seed builds the same doorways and obstacles', () => {
+  const a = buildGeo(12345), b = buildGeo(12345);
+  assert.equal(a.obs.length, b.obs.length);
+  assert.deepEqual(a.obs.slice(0, 20).map(o => [o.x, o.y, o.k]), b.obs.slice(0, 20).map(o => [o.x, o.y, o.k]));
+  assert.deepEqual(a.doors[3].map(d => d.a), b.doors[3].map(d => d.a));
+  assert.ok(a.obs.length > 300);
+  const o = a.obs[50];
+  assert.ok(blockedByObs(a, o.x, o.y, 4), 'an obstacle blocks a shot passing through it');
+});
+
+function duel(blockStartedAgo) {
+  const sim = createSim({}, { bots: 0 });
+  sim.W.mobs = [];
+  const p = sim.addPlayer({ ...validateBuild(build), name: 'Guard' });
+  p.x = 300; p.y = 0; p.aim = 0;
+  p.stats.dex = p.stats.luck = p.stats.speed = 0; // no random dodges in this test
+  p.input = { mx: 0, my: 0, sp: 0, at: 0, bl: 1, a: 0, tx: 0, ty: 0 };
+  sim.W.geo.grid = new Map(); // no obstacles in the way
+  // A goblin in front of the player, 0.05 s from landing its swing.
+  const m = { id: 999, kind: 'm', type: 'goblin', z: 0, name: 'Goblin', x: 330, y: 0, rad: 11, hp: 500, maxHp: 500, dmg: 20, spd: 0, armor: 0, armorMax: 0, cd: 5, wind: .05, tgt: p, stun: 0, scale: 1, aggro: 400, face: 1, walk: 0, act: true, blood: '#800' };
+  sim.W.mobs.push(m);
+  p.blocking = true; p.blockT0 = sim.W.t - blockStartedAgo;
+  const hp0 = p.hp, stam0 = p.stam;
+  for (let i = 0; i < 3; i++) { sim.W.t += 0; sim.update(.05); }
+  return { p, m, hp0, stam0 };
+}
+
+test('a block tapped just before a hit parries: no damage, attacker thrown back and hurt', () => {
+  const { p, m, hp0 } = duel(.05);
+  assert.ok(p.hp >= hp0 - .01, 'parry took no damage');
+  assert.ok(m.hp < 500, 'attacker took reflected damage');
+  assert.ok(m.x > 330 + BLOCK.parryKnock * .5, 'attacker was knocked back');
+});
+
+test('a held block reduces damage and costs stamina', () => {
+  const { p, hp0, stam0 } = duel(2);
+  const taken = hp0 - p.hp;
+  assert.ok(taken > 0 && taken < 20 * .5, `blocked hit should be small, took ${taken}`);
+  assert.ok(p.stam < stam0, 'blocking used stamina');
+});
