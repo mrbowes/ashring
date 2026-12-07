@@ -306,6 +306,7 @@ base damage × (0.4 + skill/100) × (1 + 0.15 × weapon level) × (1 + 0.2 × Mi
   - You respawn in the 50 ring with a Basic weapon of your choice, 2 health potions, 1 mana potion and 6-hit armor.
   - You lose your boons and temporary abilities.
   - You keep your skills, stats and progress toward the next boon.
+  - The death screen also has a give-up button with a random line ("Get me out of here!", "Please, no more!") that takes you back to the main menu.
 - **AI rivals** are adventurer bots that fight monsters and may attack you outside the safe zone. If you hit them, they hold a grudge. Solo has 6. Online rooms have 4 by default, set with the server's `BOTS` setting.
 
 ## 14. Leaderboards

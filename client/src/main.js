@@ -512,7 +512,8 @@ $('#board').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if
 
 /* ---------- screens ---------- */
 function hideAll(){['#title','#build','#pick','#dead','#menu','#sheet','#board'].forEach(s=>$(s).hidden=true)}
-function openDead(){$('#deadBy').textContent=`Slain by ${G.killer||'the dark'}.`;$('#deadWeps').innerHTML=WTYPES.map(t=>`<button data-w="${t}" ${t===prof.wep?'aria-pressed="true"':''}>${WP[t].names[0]}</button>`).join('');$('#dead').hidden=false;MOUSE.down=false}
+const GIVE_UP=['That\'s all for me','Get me out of here!','Please, no more!','I\'d like to speak to the manager','Tell my mother I tried','Nope. Nope. Nope.','I\'m going home','My ancestors weep','Too much blood, not enough me','I have chores, actually','Retreat! Retreat!','I\'ll just lie here','Let me out of this crypt','This was a mistake','I yield! I yield!','Somebody else\'s turn','Mercy, I beg you','I left the oven on','Back to the surface','I need a hug'];
+function openDead(){$('#giveUpBtn').textContent=pick(GIVE_UP);$('#deadBy').textContent=`Slain by ${G.killer||'the dark'}.`;$('#deadWeps').innerHTML=WTYPES.map(t=>`<button data-w="${t}" ${t===prof.wep?'aria-pressed="true"':''}>${WP[t].names[0]}</button>`).join('');$('#dead').hidden=false;MOUSE.down=false}
 $('#deadWeps').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;prof.wep=b.dataset.w;saveProf();doAct('respawn',prof.wep);G.forceSnap=true;$('#dead').hidden=true});
 function openMenu(){$('#menu').hidden=false;if(MODE==='solo')G.paused=true;MOUSE.down=false;syncMenu()}
 function closeMenu(){$('#menu').hidden=true;if(MODE==='solo')G.paused=!$('#pick').hidden}
@@ -529,6 +530,8 @@ function renderArtList(){const el=$('#artList');if(!el)return;const have=ARTKEYS
 $('#artIn').addEventListener('change',e=>{const files=[...e.target.files],a=store.get('db.art',{}),bad=[];let n=0;Promise.all(files.map(f=>new Promise(res=>{const key=f.name.toLowerCase().replace(/\.(png|gif|webp)$/,'').trim();if(!ARTKEYS.includes(key)){bad.push(f.name);return res()}const r=new FileReader();r.onload=()=>{a[key]=r.result;n++;res()};r.onerror=()=>res();r.readAsDataURL(f)}))).then(()=>{store.set('db.art',a);loadArt();$('#artMsg').textContent=(n?`Loaded ${n} image${n>1?'s':''}. `:'')+(bad.length?`Skipped ${bad.join(', ')}: the file name must match a slot.`:'');e.target.value=''})});
 $('#artClear').onclick=()=>{store.set('db.art',{});loadArt();$('#artMsg').textContent='Custom art cleared.'};
 $('#wipeBtn').onclick=()=>{closeMenu();if(MODE==='solo')sim.wipe()};
+function leaveToTitle(){saveProf();saveAT();const r=net?.room;state='title';G=null;MODE='solo';net=null;hideAll();showTitle();if(r)r.leave()}
+$('#giveUpBtn').onclick=leaveToTitle;
 $('#quitBtn').onclick=()=>{saveProf();saveAT();const r=net?.room;state='title';G=null;MODE='solo';net=null;hideAll();showTitle();if(r)r.leave()};
 
 /* ---------- title & build ---------- */
