@@ -1,14 +1,26 @@
-// Cloudflare Workers config for the Ashring web client (static files only).
+// Cloudflare Workers config for the Ashring website: the built client plus a tiny status API.
 // The game server runs separately on Fly.io; see README.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // Must match the Worker's name in the Cloudflare dashboard.
   "name": "ashring",
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-06",
-  // The built client (`npm run build` writes it here).
+  "workers_dev": true,
+  // The built client (`npm run build` writes it here). /api/* goes to the Worker code first.
   "assets": {
-    "directory": "./client/dist"
+    "directory": "./client/dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
   },
-  // Required by `npx wrangler preview`, which builds a preview for each pull request.
-  "previews": {}
+  // Where the game server's latest status is kept. The ID comes from Storage & Databases > Workers KV.
+  "kv_namespaces": [
+    { "binding": "STATUS", "id": "95f8508aa95d438f9d0c337e529f73ce" }
+  ],
+  // Required by `npx wrangler preview`. Previews read the same status so their menus show it too.
+  "previews": {
+    "kv_namespaces": [
+      { "binding": "STATUS", "id": "95f8508aa95d438f9d0c337e529f73ce" }
+    ]
+  }
 }

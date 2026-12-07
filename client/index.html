@@ -68,6 +68,9 @@ input[type=range]::-moz-range-thumb{width:16px;height:20px;background:var(--bloo
 .weps button{padding:6px 8px;overflow-wrap:anywhere}
 .giveup{display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
 #giveUpBtn{font-style:italic;border-style:dashed}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:1px}
+.dot.live{background:#7ad36a;box-shadow:0 0 6px #7ad36a}
+.dot.sleep{background:#6a6070}
 .seg{display:flex;gap:0}
 .seg button{flex:1}
 .set{display:grid;gap:8px;margin:8px 0}
@@ -107,6 +110,7 @@ tr.me td{color:#ffd9a8}
     <p>Fight outward through six rings of the crypt. Your skills stay with you. Everything you carry is lost when the world wipes.</p>
     <div class="set"><span>Where to play</span><div class="seg" id="modeSeg"><button data-m="online">Online room</button><button data-m="solo">Solo with rivals</button></div></div>
     <p class="small dim" id="modeNote"></p>
+    <p class="small" id="srvStatus" hidden></p>
     <h3>Load profile</h3>
     <div class="profs" id="profs"></div>
     <form class="row" id="newProf"><input type="text" id="pname" maxlength="16" placeholder="New hero name" autocomplete="off" aria-label="New hero name"><button>Create profile</button></form>
