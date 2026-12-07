@@ -15,12 +15,12 @@
   },
   // Where the game server's latest status is kept. The ID comes from Storage & Databases > Workers KV.
   "kv_namespaces": [
-    { "binding": "STATUS", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }
+    { "binding": "STATUS", "id": "95f8508aa95d438f9d0c337e529f73ce" }
   ],
   // Required by `npx wrangler preview`. Previews read the same status so their menus show it too.
   "previews": {
     "kv_namespaces": [
-      { "binding": "STATUS", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }
+      { "binding": "STATUS", "id": "95f8508aa95d438f9d0c337e529f73ce" }
     ]
   }
 }
