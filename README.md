@@ -2,6 +2,10 @@
 
 A dark, pixel-art dungeon crawl through six rings of a crypt. Fight outward from the 50 ring to the 100 ring, raise your skills by using them, and try to survive other players. The world wipes every two hours; your skills don't.
 
+**Art:** draw in Aseprite and drop the files in the repo. [docs/ART_GUIDE.md](docs/ART_GUIDE.md) lists every slot, size and animation tag.
+
+**Online play is switched off for now.** Set `ONLINE_ENABLED` in `client/src/config.js` to `true` to bring back the Online room option; the server, status and all online code are unchanged.
+
 **Gameplay rules** (rings, skills, weapons, monsters, loot, boons, PvP) are written up in [docs/GAME_RULES.md](docs/GAME_RULES.md). That file is the design source of truth: change the rules there first, then the code.
 
 The game runs two ways:

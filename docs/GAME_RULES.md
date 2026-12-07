@@ -10,6 +10,8 @@ Where this document gives a formula, the code uses the same one. Every change th
 
 ---
 
+> **Online rooms are switched off for now** (`ONLINE_ENABLED` in `client/src/config.js`) while single-player is polished. Everything below applies to Solo; the online rules are unchanged and come back when the switch is turned on.
+
 ## 1. The loop
 
 Players join a room of up to 50 people. Everyone starts in the 50 ring at the center of a circular crypt and fights outward through harder rings. Skills and stats rise slowly as you use them, and they persist on your profile. Every 2 hours the world wipes. Gear, potions, boons and kills reset, but skills and stats stay.
@@ -346,7 +348,7 @@ base damage × (0.4 + skill/100) × (1 + 0.15 × weapon level) × (1 + 0.2 × Mi
   - Ultra: gibs, blood fountains, screen splatter and "GIBBED!" pop-ups.
 - **Music:** a looping gothic chiptune with a low drone. Your heartbeat sounds at low health.
 - **Hit feel:** brief hit-stop on your hits and kills, screen shake, and blood trails from wounded creatures.
-- **Custom art:** PNGs, about 24×32 and facing right, can replace any character from the Esc menu. Slots: player, player-brawler, player-mage, player-archer, rival, plus each monster's id from section 10.
+- **Art:** every character, monster, weapon, projectile, effect, item, obstacle and tile can be replaced with Aseprite sprite sheets in `client/art/`, with animations. See `docs/ART_GUIDE.md`. Players can't change it in the game.
 
 ## 17. Open design questions
 

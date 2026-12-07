@@ -1,0 +1,59 @@
+{
+ "frames": [
+  {
+   "filename": "weapon-sword 0.aseprite",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 22,
+    "h": 7
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 22,
+    "h": 7
+   },
+   "sourceSize": {
+    "w": 22,
+    "h": 7
+   },
+   "duration": 100
+  }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "image": "weapon-sword.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 22,
+   "h": 7
+  },
+  "scale": "1",
+  "frameTags": [],
+  "layers": [],
+  "slices": [
+   {
+    "name": "grip",
+    "color": "#00ff00ff",
+    "keys": [
+     {
+      "frame": 0,
+      "bounds": {
+       "x": 2,
+       "y": 3,
+       "w": 1,
+       "h": 1
+      },
+      "pivot": {
+       "x": 0,
+       "y": 0
+      }
+     }
+    ]
+   }
+  ]
+ }
+}
