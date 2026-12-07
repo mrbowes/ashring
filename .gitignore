@@ -8,3 +8,4 @@ dist/
 serviceAccount*.json
 .dev.vars
 .wrangler/
+.aseprite-path
