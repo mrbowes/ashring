@@ -97,7 +97,28 @@ td.n{text-align:right}
 tr.me td{color:#ffd9a8}
 .tabs{display:flex;gap:6px;margin-bottom:8px}
 .tabs button{font-size:19px;min-height:36px;padding:2px 12px}
-@media(max-width:820px){.classes,.weps{grid-template-columns:repeat(2,minmax(0,1fr))}.alloc{grid-template-columns:1fr;gap:0}.cards{grid-template-columns:1fr}.card{min-height:0}}
+.inputrow{align-items:center;justify-content:space-between;flex-wrap:nowrap}
+.inputrow p{margin:0}
+.inputrow button{font-size:19px;min-height:36px;padding:2px 12px;flex:none}
+.ctl{width:min(760px,100%)}
+.binds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px;margin:10px 0}
+.bind{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #2a1a1c;padding:3px 0}
+.bind span{font-size:19px}
+.bind button{font-size:19px;min-height:34px;padding:2px 10px;min-width:5.5em;flex:none}
+.bind button.wait{border-color:var(--ember);color:#ffd9a8;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.55}}
+#ctlMsg{min-height:1.3em;color:#ffd9a8}
+.oskout{font-size:34px;min-height:44px;border:1px solid #5a2a2e;background:#0c0809;padding:2px 10px;margin-bottom:12px}
+.oskout::after{content:'_';color:var(--ember);animation:blink 1s steps(2) infinite}
+.oskkeys{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+.oskkeys button{padding:4px 0;font-size:22px}
+.oskkeys .wide2{grid-column:span 3}
+.oskkeys [data-k=" "]{grid-column:1/span 3}
+.oskkeys .wide2:last-child{grid-column:span 4}
+body.pad :focus{outline:3px solid var(--ember);outline-offset:2px}
+body.pad canvas{cursor:none}
+body.pad .card kbd{display:none}
+@media(max-width:820px){.binds{grid-template-columns:1fr}.inputrow{flex-wrap:wrap}.classes,.weps{grid-template-columns:repeat(2,minmax(0,1fr))}.alloc{grid-template-columns:1fr;gap:0}.cards{grid-template-columns:1fr}.card{min-height:0}}
 </style>
 </head>
 <body>
@@ -114,8 +135,9 @@ tr.me td{color:#ffd9a8}
     <h3>Load profile</h3>
     <div class="profs" id="profs"></div>
     <form class="row" id="newProf"><input type="text" id="pname" maxlength="16" placeholder="New hero name" autocomplete="off" aria-label="New hero name"><button>Create profile</button></form>
-    <div class="row"><button id="guestBtn" class="primary" style="flex:1">Join as Guest</button></div>
-    <p class="dim small" style="margin-top:12px">Guests keep nothing when they leave. Needs a keyboard and mouse.</p>
+    <div class="row"><button id="guestBtn" class="primary" data-autofocus style="flex:1">Join as Guest</button></div>
+    <p class="dim small" style="margin-top:12px">Guests keep nothing when they leave.</p>
+    <div class="row inputrow"><p class="dim small" id="inputNote"></p><button id="ctlTitleBtn">Controls</button></div>
     <p class="small red" id="netErr" hidden></p>
   </div>
 </div>
@@ -164,8 +186,32 @@ tr.me td{color:#ffd9a8}
     <label class="tog"><input type="checkbox" id="optShake"> Screen shake</label>
     <label class="tog"><input type="checkbox" id="optFast"> Fast skill gain (testing only)</label>
     <div class="row"><button id="wipeBtn">Force world wipe (testing)</button></div>
-    <p class="dim small" style="margin-top:14px">WASD move · mouse aim · click attack · right-click block (tap just before a hit to parry) · E special · R bonus ability · Space jump (dodges melee) · C or X slide (dodges projectiles) · Shift sprint · G pick up or swap · Q health potion · F mana potion · V switch view · I character · Tab leaderboard · M map</p>
-    <div class="row end"><button id="quitBtn">Save and quit</button><button id="resumeBtn" class="primary">Resume</button></div>
+    <p class="dim small" style="margin-top:14px" id="helpText"></p>
+    <div class="row end"><button id="ctlBtn" style="margin-right:auto">Controls</button><button id="quitBtn">Save and quit</button><button id="resumeBtn" class="primary" data-autofocus>Resume</button></div>
+  </div>
+</div>
+
+<div id="controls" class="scr" hidden>
+  <div class="panel ctl">
+    <h2>Controls</h2>
+    <div class="tabs" id="ctlTabs"><button data-dev="kb">Keyboard and mouse</button><button data-dev="pad">Controller</button></div>
+    <p class="small dim" id="ctlNote"></p>
+    <div class="binds" id="ctlList"></div>
+    <div id="padOpts">
+      <label class="tog"><input type="checkbox" id="optAssist"> Aim assist: a light pull toward the nearest enemy</label>
+      <label class="tog"><input type="checkbox" id="optRumble"> Vibration</label>
+      <div class="set"><span>When you let go of the right stick</span><div class="seg" id="aimSeg"><button data-a="move">Face where you walk</button><button data-a="keep">Keep aiming</button></div></div>
+    </div>
+    <p class="small" id="ctlMsg" aria-live="polite"></p>
+    <div class="row end"><button id="ctlReset">Reset to defaults</button><button id="ctlDone" class="primary">Done</button></div>
+  </div>
+</div>
+
+<div id="osk" class="scr" hidden>
+  <div class="panel">
+    <h2>Name your hero</h2>
+    <p class="oskout" id="oskOut"></p>
+    <div class="oskkeys" id="oskKeys"></div>
   </div>
 </div>
 

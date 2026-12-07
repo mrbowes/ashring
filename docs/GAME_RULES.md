@@ -183,11 +183,11 @@ base damage × (0.4 + skill/100) × (1 + 0.15 × weapon level) × (1 + 0.2 × Mi
 
 | Action | Key | Rules |
 |---|---|---|
-| Move | WASD | Relative to the screen |
+| Move | WASD or left stick | Relative to the screen |
 | Sprint | Shift | ×1.6 speed. Uses 20 stamina/s. |
 | Jump | Space | 10 stamina. About 0.65 s in the air. **Melee attacks miss you in the air.** You pass over monsters. |
 | Slide | C or X | 15 stamina, 0.9 s cooldown. A 0.36 s dash at 2.7× base speed. **Projectiles pass over you.** You pass through monsters and can't attack. |
-| Block | Hold right click | See below. You move at half speed, can't attack, sprint, jump or slide. |
+| Block | Hold right click or LT | See below. You move at half speed, can't attack, sprint, jump or slide. |
 
 **Blocking and parrying**
 - Starting a block costs 8 stamina. Holding it drains 6 stamina a second, and you don't regain stamina while blocking. You need at least 5 stamina to start.
@@ -319,24 +319,31 @@ base damage × (0.4 + skill/100) × (1 + 0.15 × weapon level) × (1 + 0.2 × Mi
 
 ## 15. Controls
 
-| Key | Action |
-|---|---|
-| WASD | Move |
-| Mouse | Aim |
-| Left click | Attack (hold to keep attacking) |
-| Right click | Block (hold). Tap just before a hit lands to parry. |
-| E | Weapon special |
-| R | Temporary ability from a boon |
-| Space | Jump |
-| C or X | Slide |
-| Shift | Sprint |
-| G | Pick up or swap |
-| Q / F | Health / mana potion |
-| I | Character sheet |
-| Tab | Leaderboard |
-| M | Map of doorways you've found |
-| V | Switch between top-down and isometric |
-| Esc | Menu and settings |
+Keyboard and mouse, or a controller (Xbox, PlayStation, Switch Pro, Steam Deck and other standard controllers). Every action can be rebound under **Controls** on the title screen or in the Esc menu. Bindings are saved in the player's browser. Esc (or the controller's Menu button) and 1–3 for boons are fixed.
+
+| Action | Keyboard and mouse | Controller |
+|---|---|---|
+| Move | WASD | Left stick |
+| Aim | Mouse | Right stick |
+| Attack (hold to keep attacking) | Left click | RT / R2 |
+| Block (hold). Tap just before a hit lands to parry. | Right click | LT / L2 |
+| Weapon special | E | Y / △ |
+| Temporary ability from a boon | R | RB / R1 |
+| Jump | Space | A / ✕ |
+| Slide | C or X | B / ○ |
+| Sprint | Shift | Press left stick (L3) |
+| Pick up or swap | G | X / □ |
+| Health potion | Q | LB / L1 |
+| Mana potion | F | D-pad up |
+| Character sheet | I | View / Share |
+| Leaderboard | Tab | D-pad down (press again for all time, again to close) |
+| Map of doorways you've found | M | D-pad left |
+| Switch between top-down and isometric | V | D-pad right |
+| Menu and settings | Esc | Menu / Options |
+
+**Controller aim:** free twin-stick aim. When the right stick is let go, you face where you walk (or keep your last aim; a setting). **Aim assist** (on by default, can be turned off) gives a light pull toward the nearest enemy within about 15° of the stick and within weapon reach: it snaps on inside about 7° and pulls 60% of the way beyond that. Rivals count only outside the 50 ring. A reticle shows where you aim and turns orange on a target.
+
+**Controller in menus:** D-pad or left stick moves, A chooses, B goes back, LB/RB switch tabs, right stick scrolls. Names are typed with an on-screen keyboard. **Vibration** (Chrome and Edge) on taking damage, parrying and dying; can be turned off.
 
 ## 16. Presentation
 
