@@ -10,6 +10,8 @@ primary_region = 'sjc'
   dockerfile = 'Dockerfile'
 
 [env]
+  # Where the server reports who is online, for the website's main menu. The secret is set with `fly secrets`.
+  STATUS_URL = 'https://ashring.mrbowes.workers.dev/api/status'
   BOTS = '4'
   PORT = '8080'
 

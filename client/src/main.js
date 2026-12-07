@@ -536,9 +536,17 @@ $('#quitBtn').onclick=()=>{saveProf();saveAT();const r=net?.room;state='title';G
 
 /* ---------- title & build ---------- */
 function syncMode(){document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===settings.mode));$('#modeNote').textContent=settings.mode==='online'?'Join a shared room of up to 50 players. PvP outside the 50 ring.':'Play offline against AI rivals. Nothing leaves your browser.'}
-$('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;settings.mode=b.dataset.m;saveSettings();syncMode();showNetErr('')});
+$('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;settings.mode=b.dataset.m;saveSettings();syncMode();showNetErr('');refreshStatus()});
+/* ---------- server status on the title screen (read from the website, never from the game server) ---------- */
+let statusData=null;
+async function refreshStatus(){if(settings.mode!=='online'||$('#title').hidden)return;try{const r=await fetch('./api/status');if(!r.ok)throw 0;const s=await r.json();s.skew=Date.now()-(s.now||Date.now());statusData=s}catch(e){statusData=null}renderStatus()}
+function renderStatus(){const el=$('#srvStatus'),s=statusData;if(!s||s.state==='unknown'||settings.mode!=='online'){el.hidden=true;return}el.hidden=false;
+ if(s.state==='asleep'){el.innerHTML='<span class="dot sleep"></span>The crypt sleeps. No one is online. The first to enter wakes it, which takes a few seconds.';return}
+ const n=s.rooms.reduce((a,r)=>a+r.players,0),r0=s.rooms[0],left=r0?.wipeAt?(r0.wipeAt-(Date.now()-s.skew))/1000:0;
+ el.innerHTML=`<span class="dot live"></span>${esc(r0?.name||'Crypt of Ash')} · ${n} player${n===1?'':'s'} online${s.rooms.length>1?` in ${s.rooms.length} rooms`:''}${left>0?` · world wipes in ${fmtT(left)}`:''}`}
+setInterval(refreshStatus,30000);setInterval(()=>{if(!$('#title').hidden&&statusData)renderStatus()},1000);
 function startGame(){if(settings.mode==='online')startOnline();else startSolo()}
-function showTitle(){syncMode();const all=store.get('db.profiles',{}),names=Object.keys(all);$('#profs').innerHTML=names.length?names.map(n=>{const p=all[n];return`<div class="prof"><button data-load="${esc(n)}"><span>${esc(n)}</span><small>${esc(PRESET[p.cls]?.name||'')} · ${esc(SKILLS.slice().sort((a,b)=>p.skills[b]-p.skills[a]).slice(0,2).map(s=>SKN[s]+' '+p.skills[s].toFixed(1)).join(', '))}</small></button><button data-del="${esc(n)}" aria-label="Delete ${esc(n)}">×</button></div>`}).join(''):'<p class="dim small">No saved heroes yet.</p>';$('#title').hidden=false}
+function showTitle(){syncMode();refreshStatus();const all=store.get('db.profiles',{}),names=Object.keys(all);$('#profs').innerHTML=names.length?names.map(n=>{const p=all[n];return`<div class="prof"><button data-load="${esc(n)}"><span>${esc(n)}</span><small>${esc(PRESET[p.cls]?.name||'')} · ${esc(SKILLS.slice().sort((a,b)=>p.skills[b]-p.skills[a]).slice(0,2).map(s=>SKN[s]+' '+p.skills[s].toFixed(1)).join(', '))}</small></button><button data-del="${esc(n)}" aria-label="Delete ${esc(n)}">×</button></div>`}).join(''):'<p class="dim small">No saved heroes yet.</p>';$('#title').hidden=false}
 $('#profs').addEventListener('click',e=>{const l=e.target.closest('[data-load]'),d=e.target.closest('[data-del]');const all=store.get('db.profiles',{});if(l){prof=all[l.dataset.load];prof.guest=false;startGame()}else if(d){if(d.dataset.confirm){delete all[d.dataset.del];store.set('db.profiles',all);showTitle()}else{d.dataset.confirm='1';d.textContent='Delete?'}}});
 let B=null;
 $('#newProf').addEventListener('submit',e=>{e.preventDefault();const n=$('#pname').value.trim().replace(/\s+/g,' ').slice(0,16);if(!n)return;const all=store.get('db.profiles',{});if(all[n]){prof=all[n];prof.guest=false;startGame();return}openBuild(n,false)});

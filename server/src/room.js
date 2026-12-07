@@ -2,6 +2,7 @@ import { Room } from '@colyseus/core';
 import { createSim, validateBuild } from '../../shared/sim.js';
 import { topSkills, clamp } from '../../shared/constants.js';
 import { profiles } from './profiles.js';
+import { rooms, statusChanged } from './status.js';
 
 const TICK_MS = 50;          // 20 simulation ticks per second
 const VIEW = 1100;           // send entities within this distance of each player
@@ -31,13 +32,14 @@ export class AshRoom extends Room {
       pick: (h, ids) => priv(h, ['pick', ids]),
       died: (h, k) => priv(h, ['died', k]),
       spark: (x, y, c) => pos(x, y, ['spark', r(x), r(y), c]),
-      wiped: () => { this.wiped = true; },
+      wiped: () => { this.wiped = true; statusChanged(); },
       stat: (h, f) => { if (h.isPlayer && h.meta?.guest) return; profiles.bump(h.name, f, topSkills(h)); },
       diff: () => this.diff,
       fast: () => this.fast,
     };
     this.sim = createSim(env, { bots: Number(process.env.BOTS ?? 4) });
     this.setMetadata({ name: options?.roomName || 'Crypt of Ash' });
+    rooms.add(this); statusChanged();
 
     this.onMessage('in', (client, m) => {
       const h = this.byClient.get(client.sessionId); if (!h || !m) return;
@@ -63,13 +65,17 @@ export class AshRoom extends Room {
     const h = this.sim.addPlayer({ name, cls: prof.cls, skills: prof.skills, stats: prof.stats, wep: WP_OK(options.wep) || prof.wep, meta: { guest } });
     this.byClient.set(client.sessionId, h);
     client.send('world', this.worldMsg(h));
+    statusChanged();
   }
 
   onLeave(client) {
     const h = this.byClient.get(client.sessionId); if (!h) return;
     if (!h.meta?.guest) profiles.save(h.name, h);
     this.sim.removePlayer(h); this.byClient.delete(client.sessionId);
+    statusChanged();
   }
+
+  onDispose() { rooms.delete(this); statusChanged(); }
 
   worldMsg(h) { const W = this.sim.W; return { id: h.id, name: h.name, seed: W.seed, doors: W.doors.slice(1).map(ds => ds.map(d => f2(d.a))), t: W.t, wipeAt: W.wipeAt, wiped: !!this.wiped }; }
 

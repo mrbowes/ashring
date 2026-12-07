@@ -75,6 +75,20 @@ The client is static files served by a Cloudflare Worker. `wrangler.jsonc` point
 
 The Worker's name in the dashboard must match `name` in `wrangler.jsonc` (`ashring`). Every pull request gets its own preview URL for playtesting.
 
+### Server status on the main menu
+
+The title screen shows who is online ("Crypt of Ash · 3 players online · world wipes in 1:12:40", or "The crypt sleeps" when the server is stopped) without ever calling the game server, so browsing the menu can't wake it or load it.
+
+- The game server posts a short summary to `https://ashring.mrbowes.workers.dev/api/status` (`server/src/status.js`): when it wakes or goes to sleep, at most every 90 s when the player count changes, and a heartbeat every 10 minutes. That stays under Cloudflare's free 1,000 KV writes a day.
+- The Worker (`worker/index.js`) checks the shared secret, keeps the summary in the `STATUS` KV namespace, and serves it to browsers with a 30 s cache.
+
+Setup, once:
+1. Create a KV namespace in Cloudflare (**Storage & Databases → Workers KV**) and put its ID in `wrangler.jsonc` (both places).
+2. Pick a long random string as the shared secret and set it in both places as `STATUS_SECRET`:
+   - Fly: the app's **Secrets → New Secret**, then **Deploy Secrets**.
+   - Cloudflare: the Worker's **Settings → Variables and Secrets → Add → Secret** (runtime, not build).
+3. `STATUS_URL` is already in `fly.toml`.
+
 ## Status and next steps
 
 This is the multiplayer proof of concept.
