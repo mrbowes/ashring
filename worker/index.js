@@ -1,3 +1,4 @@
+import { hofClean } from '../shared/scores.js';
 // Cloudflare Worker for the Ashring website.
 // Serves the built game (static files) and one small API: the server status shown on the main menu.
 //   POST /api/status  from the game server, with the shared secret: stores the latest summary in KV.
@@ -33,6 +34,7 @@ async function save(req, env) {
     rooms: (Array.isArray(s.rooms) ? s.rooms : []).slice(0, 20).map(r => ({
       name: String(r.name || 'Crypt of Ash').slice(0, 40), players: Math.max(0, r.players | 0), max: Math.max(0, r.max | 0), wipeAt: Number(r.wipeAt) || 0,
     })),
+    top: hofClean(s.top),
     at: Date.now(),
   };
   await env.STATUS.put(KEY, JSON.stringify(clean));

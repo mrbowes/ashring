@@ -80,3 +80,52 @@ test('a held block reduces damage and costs stamina', () => {
   assert.ok(taken > 0 && taken < 20 * .5, `blocked hit should be small, took ${taken}`);
   assert.ok(p.stam < stam0, 'blocking used stamina');
 });
+
+import { mobPoints, pkPoints, hofRecord, hofClean, HOF_SIZE } from '../shared/scores.js';
+
+test('scoring: rings, bosses and players', () => {
+  assert.equal(mobPoints({ type: 'skeleton', z: 0 }), 10);
+  assert.equal(mobPoints({ type: 'dk', z: 5 }), 720);
+  assert.equal(mobPoints({ type: 'dk', z: 5, boss: true }), 3600);
+  const fresh = { skills: { swords: 50, macing: 50, archery: 0, magery: 0, healing: 0, sight: 0 } };
+  const vet = { skills: { swords: 100, macing: 100, archery: 100, magery: 100, healing: 100, sight: 100 } };
+  assert.equal(pkPoints(fresh), 500);
+  assert.equal(pkPoints(vet), 3000);
+  assert.equal(pkPoints(vet, 1), 1500);
+  assert.equal(pkPoints(vet, 9), 375); // floors at an eighth
+});
+
+test('leaderboard keeps the top 10, one entry per character per wipe', () => {
+  const list = [], sk = { swords: 60, macing: 40, archery: 0, magery: 10, healing: 5, sight: 0 };
+  for (let i = 0; i < 12; i++) hofRecord(list, { name: 'P' + i, score: (i + 1) * 100, skills: sk }, 'w1');
+  assert.equal(list.length, HOF_SIZE);
+  assert.equal(list[0].n, 'P11');
+  assert.equal(list.at(-1).s, 300);
+  assert.equal(hofRecord(list, { name: 'Low', score: 50, skills: sk }, 'w1'), 0);
+  assert.equal(hofRecord(list, { name: 'P0', score: 5000, skills: sk }, 'w1'), 1); // climbs back on
+  hofRecord(list, { name: 'P0', score: 5100, skills: sk }, 'w1');
+  assert.equal(list.filter(e => e.n === 'P0').length, 1);
+  hofRecord(list, { name: 'P0', score: 6000, skills: sk }, 'w2'); // a new wipe is a new entry
+  assert.equal(list.filter(e => e.n === 'P0').length, 2);
+  assert.deepEqual(list[0].k, [['swords', 60], ['macing', 40], ['magery', 10]]);
+  assert.equal(hofClean([...list, ...list]).length, HOF_SIZE);
+});
+
+test('killing a monster scores points for its ring', () => {
+  const scored = [];
+  const sim = createSim({ score: (h, pts) => { scored.push(pts); return 3; } }, { bots: 0 });
+  sim.W.mobs = []; sim.W.geo.grid = new Map();
+  const p = sim.addPlayer({ ...validateBuild(build), name: 'Slayer' });
+  p.x = 1600; p.y = 0; p.aim = 0; // the 70 ring
+  p.skills.swords = 100;
+  p.input = { mx: 0, my: 0, sp: 0, at: 1, bl: 0, a: 0, tx: 1630, ty: 0 };
+  const m = { id: 999, kind: 'm', type: 'orc', z: 2, name: 'Orc Brute', x: 1630, y: 0, rad: 16, hp: 1, maxHp: 1, dmg: 0, spd: 0, armor: 0, armorMax: 0, cd: 99, wind: 0, stun: 9, scale: 1, aggro: 0, face: 1, walk: 0, act: true, blood: '#800' };
+  sim.W.mobs.push(m);
+  for (let i = 0; i < 60 && !m.dead; i++) sim.update(.05);
+  assert.ok(m.dead, 'the orc died');
+  assert.equal(p.score, 50); // orc 25 × 2 in the 70 ring
+  assert.deepEqual(scored, [50]);
+  assert.equal(p.bestRank, 3);
+  sim.wipe();
+  assert.equal(p.score, 0);
+});
