@@ -311,11 +311,29 @@ base damage × (0.4 + skill/100) × (1 + 0.15 × weapon level) × (1 + 0.2 × Mi
   - The death screen also has a give-up button with a random line ("Get me out of here!", "Please, no more!") that takes you back to the main menu.
 - **AI rivals** are adventurer bots that fight monsters and may attack you outside the safe zone. If you hit them, they hold a grudge. Solo has 6. Online rooms have 4 by default, set with the server's `BOTS` setting.
 
-## 14. Leaderboards
+## 14. Score and leaderboard
 
-- **This wipe:** everyone in the room, with name, top two skills, kills, PK (player kills) and deaths.
-- **All time:** per profile, across wipes.
-- Ranking is kills + 5 × PK.
+**Score** is earned by killing, and resets when the world wipes. Dying doesn't cost points. Rivals (AI or real) score the same way.
+
+| Kill | Points |
+|---|---|
+| Monster | Its base points × the ring multiplier |
+| Miniboss | 5 × that |
+| Another player | 5 × their total skill points (a fresh character with 100 is worth 500; one with everything at 100 is worth 3,000) |
+
+- Base points: Skeleton, Goblin 10 · Skeleton Archer, Rotting Zombie 15 · Orc Brute, Ghoul 25 · Hollow Knight, Wraith, Fire Imp 40 · Cave Troll 75 · Pit Fiend 100 · Death Knight 120.
+- Ring multiplier: 50 ×1 · 60 ×1.5 · 70 ×2 · 80 ×3 · 90 ×4.5 · 100 ×6. A Death Knight in the 100 ring is 720; a Death Knight miniboss is 3,600.
+- Killing the **same player again** in one wipe is worth half as much each time, down to an eighth, so farming one victim doesn't pay.
+- The points float up from the kill in gold. The HUD shows your score under the wipe timer.
+
+**Leaderboard:** the top 10 scores anyone has reached in a single wipe. It persists between wipes.
+- Each character gets one entry per wipe; a good later wipe adds a second entry. Your entry updates as you score, and is final when the wipe ends.
+- Each entry shows rank, name, top three skills (at the time) and score. Ties go to whoever got there first.
+- The title screen shows the top 3 with a link to the full top 10, in an arcade high-score style. In the game, the leaderboard panel (Tab) has **This wipe** (everyone in the world, by score) and **Top 10**.
+- You're told when you reach the board or climb on it; taking #1 is announced to everyone.
+- Guests appear on the board under their guest name.
+- **Solo:** the leaderboard is kept on this device, and the AI rivals' runs count too.
+- **Online:** the server keeps it. It is saved with the server status on the website, so it survives the server restarting. (A proper database comes with Firebase.)
 
 ## 15. Controls
 

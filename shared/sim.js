@@ -5,6 +5,7 @@ import {
   MT, ZMOBS, BOSSPRE, PRESET, BOTNAMES, BOT_PALETTES, DIFF, RAB, BOONS, BOON_BY_ID, zoneIdx, zoneOf, sightLen, coneHalf,
   hitChance, dodge,
 } from './constants.js';
+import { mobPoints, pkPoints } from './scores.js';
 import { inDoor, wallResolve, moveEntity, clampBand, steer, humanMove, startJump, startSlide, buildGeo, blockedByObs, BLOCK } from './geo.js';
 
 export const WIPE_SECONDS = 7200;
@@ -24,7 +25,7 @@ export function createSim(envIn = {}, opts = {}) {
   const ann = (s, c = '#ff4d4d') => env.ann(s, c);
   const floatText = (e, s, c, size = 18) => env.text(e.x, e.y, 44 * (e.scale || 1), s, c, size);
   const sfx = (n, e) => env.sfx(n, e ? e.x : 0, e ? e.y : 0);
-  const newDoors = () => { W.seed = (Math.random() * 2 ** 31) | 0; W.geo = buildGeo(W.seed); W.doors = W.geo.doors; };
+  const newDoors = () => { W.seed = (Math.random() * 2 ** 31) | 0; W.wipeId = Date.now().toString(36) + '-' + W.seed.toString(36); W.geo = buildGeo(W.seed); W.doors = W.geo.doors; };
   const mv = (e, dx, dy) => moveEntity(e, dx, dy, W.geo);
 
   /* ---------- entities ---------- */
@@ -40,7 +41,7 @@ export function createSim(envIn = {}, opts = {}) {
   function addPlayer(p) {
     const name = uniqueName(p.name);
     const h = { id: nextId++, kind: 'h', name, isPlayer: true, cls: p.cls, pal: 'p_' + p.cls, skills: p.skills, stats: p.stats, pref: p.wep,
-      kills: 0, pk: 0, deaths: 0, walk: 0, aim: 0, moveAcc: 0, regT: 0, seenT: 4, killProg: 0, killsTo: 8, capWarn: {}, boons: null,
+      kills: 0, pk: 0, deaths: 0, score: 0, pkTimes: {}, walk: 0, aim: 0, moveAcc: 0, regT: 0, seenT: 4, killProg: 0, killsTo: 8, capWarn: {}, boons: null,
       input: { mx: 0, my: 0, sp: 0, at: 0, a: 0, tx: 0, ty: 0 }, meta: p.meta };
     respawnHuman(h, p.wep); h.x = rnd(-40, 40); h.y = 50; W.humans.push(h);
     log(h, `Welcome to the Crypt of Ash, ${name}.`, '#ffd9a8');
@@ -54,7 +55,7 @@ export function createSim(envIn = {}, opts = {}) {
     SKILLS.forEach(s => skills[s] = base.skills[s] ? Math.min(100, base.skills[s] + ri(5, 45)) : ri(0, 20));
     ['str', 'dex', 'int', 'luck', 'speed'].forEach(s => stats[s] = Math.min(100, (base.stats[s] || ri(5, 20)) + ri(0, 25)));
     const pref = cls === 'brawler' ? pick(['sword', 'mace']) : base.wep;
-    const h = { id: nextId++, kind: 'h', name, isPlayer: false, cls, pal: 'bot' + i % BOT_PALETTES, skills, stats, pref, kills: 0, pk: 0, deaths: 0, aggr: Math.random() < .5, think: 0, walk: 0, aim: 0 };
+    const h = { id: nextId++, kind: 'h', name, isPlayer: false, cls, pal: 'bot' + i % BOT_PALETTES, skills, stats, pref, kills: 0, pk: 0, deaths: 0, score: 0, pkTimes: {}, aggr: Math.random() < .5, think: 0, walk: 0, aim: 0 };
     const mx = Math.max(skills.swords, skills.macing, skills.archery, skills.magery); h.goal = clamp(Math.floor((mx - 50) / 10) + ri(0, 1), 1, 5);
     respawnHuman(h); return h;
   }
@@ -75,7 +76,9 @@ export function createSim(envIn = {}, opts = {}) {
   function start() { newDoors(); BOTNAMES.filter(n => n !== opts.reserve).slice(0, bots).forEach((n, i) => W.humans.push(makeBot(i, n))); populate(); }
   function wipe() {
     W.t = 0; W.mobs = []; W.proj = []; W.items = []; W.annKey = {}; newDoors();
-    for (const h of W.humans) { h.kills = h.pk = h.deaths = 0; h.killProg = 0; h.killsTo = 8; h.boons = null; respawnHuman(h, h.pref); if (h.isPlayer) { h.x = rnd(-40, 40); h.y = 50; } }
+    for (const h of players()) log(h, `The wipe is over. Final score: ${h.score.toLocaleString('en-US')}.`, '#ffd36b');
+    env.wipeEnd?.(W.humans);
+    for (const h of W.humans) { h.kills = h.pk = h.deaths = h.score = 0; h.pkTimes = {}; h.bestRank = 0; h.killProg = 0; h.killsTo = 8; h.boons = null; respawnHuman(h, h.pref); if (h.isPlayer) { h.x = rnd(-40, 40); h.y = 50; } }
     populate(); env.wiped();
     for (const h of players()) log(h, 'The world has wiped. New doorways, new monsters. Your skills remain.', '#ffd9a8');
   }
@@ -142,10 +145,21 @@ export function createSim(envIn = {}, opts = {}) {
     env.me(t, 'hitstop', .14); env.me(t, 'shake', 10); sfx('parry', t);
   }
   function rewardKill(h) { h.hp = h.maxHp; h.armor = h.armorMax; h.weapon.lvl++; if (h.isPlayer) { log(h, `You are healed and your armor mended. Your ${WP[h.weapon.type].names[h.weapon.tier]} grows to +${h.weapon.lvl}.`, '#ffd36b'); env.me(h, 'level', 0); } }
+  function addScore(h, pts, where) {
+    h.score += pts;
+    // The game side keeps the leaderboard and says where this score places (1–10, or 0).
+    const rank = env.score?.(h, pts) || 0;
+    if (h.isPlayer && rank && rank < (h.bestRank || 11)) {
+      h.bestRank = rank;
+      log(h, rank === 1 ? `You hold #1 on the leaderboard with ${h.score.toLocaleString('en-US')} points!` : `You're #${rank} on the leaderboard.`, '#ffd36b');
+      if (rank === 1) ann(`${h.name} takes #1 on the leaderboard`, '#ffd36b');
+    }
+    floatText(where, '+' + pts, '#ffd36b', pts >= 500 ? 24 : 18);
+  }
   function bumpBoon(h) { if (!h.isPlayer) return; h.killProg++; if (h.killProg >= h.killsTo && !h.boons) offerBoons(h); }
   function killMob(m, src) {
     m.dead = true; if (src && src.isPlayer) env.me(src, 'hitstop', .09); env.death(m); dropLoot(m);
-    if (src && src.kind === 'h') { src.kills++; env.stat?.(src, 'k'); if (m.boss) { ann(`${src.name} slew ${m.name}`, '#ffb52e'); rewardKill(src); } bumpBoon(src); }
+    if (src && src.kind === 'h') { src.kills++; env.stat?.(src, 'k'); addScore(src, mobPoints(m), m); if (m.boss) { ann(`${src.name} slew ${m.name}`, '#ffb52e'); rewardKill(src); } bumpBoon(src); }
   }
   function killHuman(t, src) {
     t.dead = true; t.hp = 0; t.deaths++; env.stat?.(t, 'd'); env.death(t); sfx('die', t);
@@ -153,7 +167,7 @@ export function createSim(envIn = {}, opts = {}) {
     for (let i = 0; i < t.potH; i++) W.items.push({ id: nextId++, k: 'potH', x: t.x + rnd(-24, 24), y: t.y + rnd(-24, 24) });
     for (let i = 0; i < t.potM; i++) W.items.push({ id: nextId++, k: 'potM', x: t.x + rnd(-24, 24), y: t.y + rnd(-24, 24) });
     trimItems();
-    if (src && src.kind === 'h') { src.pk++; env.stat?.(src, 'pk'); ann(`${src.name} killed ${t.name} at (${Math.round(t.x / 10)}, ${Math.round(t.y / 10)})`); rewardKill(src); bumpBoon(src); }
+    if (src && src.kind === 'h') { src.pk++; env.stat?.(src, 'pk'); const times = src.pkTimes[t.name] || 0; src.pkTimes[t.name] = times + 1; addScore(src, pkPoints(t, times), t); ann(`${src.name} killed ${t.name} at (${Math.round(t.x / 10)}, ${Math.round(t.y / 10)})`); rewardKill(src); bumpBoon(src); }
     else ann(`${t.name} was slain by ${src ? (/^[AEIOU]/.test(src.name) ? 'an ' : 'a ') + src.name : 'the dark'}`, '#b9a99a');
     t.killer = src ? src.name : 'the dark';
     if (t.isPlayer) env.died(t, t.killer); else t.respawn = 9;

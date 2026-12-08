@@ -6,7 +6,7 @@
 <title>Ashring</title>
 <meta name="description" content="A dark multiplayer dungeon crawl through six rings of a crypt.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=VT323&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 <style>
 /* VOICE occasion: a dark game
    IDEA a Diablo-1 crypt seen only through your own torch cone
@@ -97,6 +97,33 @@ td.n{text-align:right}
 tr.me td{color:#ffd9a8}
 .tabs{display:flex;gap:6px;margin-bottom:8px}
 .tabs button{font-size:19px;min-height:36px;padding:2px 12px}
+.scoreline{color:#ffd36b}
+.hofmini{margin-top:16px;border:1px solid #3a2224;background:#050304;padding:10px 12px 8px;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px)}
+.hofhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.hofhead h3{margin:0 0 8px;font:400 13px/1 'Press Start 2P',monospace;color:#e0313f;text-transform:uppercase;letter-spacing:.04em}
+.linkbtn{background:none;border:0;box-shadow:none;padding:2px 0;min-height:0;color:var(--ember);font-size:20px;text-decoration:underline;text-underline-offset:3px}
+.linkbtn:hover{color:#ffd9a8;background:none}
+.hof{list-style:none;margin:0;padding:0;font:400 11px/1.25 'Press Start 2P',monospace}
+.hof li{display:grid;grid-template-columns:3.2em minmax(0,1fr) 16.6em 6.6em;align-items:baseline;gap:0 .9em;padding:5px 0}
+.hof .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hof .sks{color:#9b8f7a;font-size:.82em;white-space:nowrap}
+.hof .sc{text-align:right;font-variant-numeric:tabular-nums}
+.hof .sc i{font-style:normal;opacity:.28}
+.hof .r1{color:#ffd84a;text-shadow:0 0 8px rgba(255,200,60,.55)}
+.hof .r2{color:#dfe4ec;text-shadow:0 0 6px rgba(220,230,255,.3)}
+.hof .r3{color:#e8955a;text-shadow:0 0 6px rgba(232,140,80,.35)}
+.hof .r4{color:#e8dcc4}
+.hof .r4 .rk{color:#a3101f}
+.hof .empty{opacity:.35}
+.hof .me .nm::after{content:' ◂';animation:blink 1s steps(2) infinite}
+.arcade{width:min(760px,100%);background:#030203;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px);text-align:left}
+.arctitle{font:400 clamp(22px,4.4vw,36px)/1.1 'Press Start 2P',monospace;text-align:center;margin:6px 0 22px;color:#e0313f;animation:arcglow 2.4s steps(1) infinite}
+@keyframes arcglow{0%{color:#e0313f;text-shadow:0 4px 0 #2a0005,0 0 22px rgba(224,49,63,.6)}33%{color:#ff8a2a;text-shadow:0 4px 0 #2a0a00,0 0 22px rgba(255,138,42,.6)}66%{color:#ffd84a;text-shadow:0 4px 0 #2a1a00,0 0 22px rgba(255,216,74,.6)}}
+.hof li.hd{color:#6f6455;padding:0 0 8px;border-bottom:2px solid #2a1416;margin-bottom:6px}
+.hof li.hd span,.hof li.hd .sks{font-size:.72em;color:inherit}
+.hof.big{font-size:clamp(11px,1.9vw,15px)}
+.hof.big li{padding:9px 0}
+.hof.big .r1 :is(.rk,.nm,.sc){font-size:1.18em}
 .inputrow{align-items:center;justify-content:space-between;flex-wrap:nowrap}
 .inputrow p{margin:0}
 .inputrow button{font-size:19px;min-height:36px;padding:2px 12px;flex:none}
@@ -118,6 +145,7 @@ tr.me td{color:#ffd9a8}
 body.pad :focus{outline:3px solid var(--ember);outline-offset:2px}
 body.pad canvas{cursor:none}
 body.pad .card kbd{display:none}
+@media(max-width:620px){.hof li{grid-template-columns:3em minmax(0,1fr) 6.6em}.hof .sks{grid-column:2/4;grid-row:2;margin-top:4px}.hof li.hd .sks{display:none}}
 @media(max-width:820px){.binds{grid-template-columns:1fr}.inputrow{flex-wrap:wrap}.classes,.weps{grid-template-columns:repeat(2,minmax(0,1fr))}.alloc{grid-template-columns:1fr;gap:0}.cards{grid-template-columns:1fr}.card{min-height:0}}
 </style>
 </head>
@@ -136,6 +164,10 @@ body.pad .card kbd{display:none}
     <div class="profs" id="profs"></div>
     <form class="row" id="newProf"><input type="text" id="pname" maxlength="16" placeholder="New hero name" autocomplete="off" aria-label="New hero name"><button>Create profile</button></form>
     <div class="row"><button id="guestBtn" class="primary" data-autofocus style="flex:1">Join as Guest</button></div>
+    <section class="hofmini" aria-labelledby="hofMiniH">
+      <div class="hofhead"><h3 id="hofMiniH">High scores</h3><button id="hofBtn" class="linkbtn">Leaderboard ›</button></div>
+      <ol class="hof" id="hofMini"></ol>
+    </section>
     <p class="dim small" style="margin-top:12px">Guests keep nothing when they leave.</p>
     <div class="row inputrow"><p class="dim small" id="inputNote"></p><button id="ctlTitleBtn">Controls</button></div>
     <p class="small red" id="netErr" hidden></p>
@@ -167,6 +199,7 @@ body.pad .card kbd{display:none}
   <div class="panel">
     <h2 class="red">You have died</h2>
     <p id="deadBy"></p>
+    <p id="deadScore" class="scoreline"></p>
     <p class="dim">Your weapon and potions lie where you fell. Your skills and stats are intact.</p>
     <h3>Rise again with</h3>
     <div class="weps" id="deadWeps"></div>
@@ -188,6 +221,15 @@ body.pad .card kbd{display:none}
     <div class="row"><button id="wipeBtn">Force world wipe (testing)</button></div>
     <p class="dim small" style="margin-top:14px" id="helpText"></p>
     <div class="row end"><button id="ctlBtn" style="margin-right:auto">Controls</button><button id="quitBtn">Save and quit</button><button id="resumeBtn" class="primary" data-autofocus>Resume</button></div>
+  </div>
+</div>
+
+<div id="hofScr" class="scr" hidden>
+  <div class="panel arcade">
+    <h2 class="arctitle">HIGH SCORES</h2>
+    <ol class="hof big" id="hofList"></ol>
+    <p class="dim small" id="hofNote"></p>
+    <div class="row end"><button id="hofBack" class="primary" data-autofocus>Back</button></div>
   </div>
 </div>
 

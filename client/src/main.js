@@ -6,6 +6,7 @@ import {
   WP, WTYPES, TIER_REQ, TIER_N, TIER_C, wname, MT, PRESET, ZOBS, zoneIdx, zoneOf, sightLen, coneHalf, hitChance, dodge, topSkills, itemLabel, RAB, BOON_BY_ID,
 } from '../../shared/constants.js';
 import { createSim } from '../../shared/sim.js';
+import { hofRecord, hofClean } from '../../shared/scores.js';
 import { humanMove, startJump, startSlide, buildGeo, queryObs, mulberry32 } from '../../shared/geo.js';
 import { ONLINE_ENABLED } from './config.js';
 import { createInput } from './input.js';
@@ -344,9 +345,9 @@ function drawHUD(P){const pad=16,r=clamp(Math.min(W,H)*.075,40,60),z=zoneOf(P),s
  text(`(${Math.round(P.x/10)}, ${Math.round(P.y/10)}) · ${safe?'Safe zone':'PvP zone'} · skill cap ${ZL[z]}`,pad,pad+72,18,safe?'#8fbf80':'#e07a6a');
  let by=pad+96;const b=P.buffs,buffs=[];if(b.might)buffs.push(`Might x${b.might}`);if(b.haste)buffs.push(`Frenzy x${b.haste}`);if(b.fleet)buffs.push(`Grave Runner x${b.fleet}`);if(b.regenT>0)buffs.push(`Troll Blood ${Math.ceil(b.regenT)}s`);if(b.manaT>0)buffs.push(`Moonwell ${Math.ceil(b.manaT)}s`);if(P.blades>0)buffs.push(`Blades ${Math.ceil(P.blades)}s`);for(const s of buffs){text(s,pad,by,18,'#ffd36b');by+=20}
  // top right
- text(`World wipes in ${fmtT(G.wipeAt-G.t)}`,W-pad,pad+22,22,'#ffb070','right');text(`Kills ${P.kills} · PK ${P.pk} · Deaths ${P.deaths}`,W-pad,pad+44,20,'#d8cfb6','right');
- const bw=150;ctx.fillStyle='#1d1214';ctx.fillRect(W-pad-bw,pad+54,bw,8);ctx.fillStyle='#e8892a';ctx.fillRect(W-pad-bw,pad+54,bw*P.killProg/P.killsTo,8);text(`Boon ${P.killProg}/${P.killsTo}`,W-pad-bw-8,pad+63,18,'#c9a070','right');
- text(`${IN.label('map',IN.device,true)} map · ${IN.label('sheet',IN.device,true)} character · ${IN.label('board',IN.device,true)} board · ${IN.device==='pad'?IN.padButtonName(9):'Esc'} menu`,W-pad,pad+86,16,'#7a6e60','right');
+ text(`World wipes in ${fmtT(G.wipeAt-G.t)}`,W-pad,pad+22,22,'#ffb070','right');text(`Score ${fmtN(P.score)}`,W-pad,pad+47,26,'#ffd36b','right');text(`Kills ${P.kills} · PK ${P.pk} · Deaths ${P.deaths}`,W-pad,pad+68,19,'#d8cfb6','right');
+ const bw=150;ctx.fillStyle='#1d1214';ctx.fillRect(W-pad-bw,pad+77,bw,8);ctx.fillStyle='#e8892a';ctx.fillRect(W-pad-bw,pad+77,bw*P.killProg/P.killsTo,8);text(`Boon ${P.killProg}/${P.killsTo}`,W-pad-bw-8,pad+86,18,'#c9a070','right');
+ text(`${IN.label('map',IN.device,true)} map · ${IN.label('sheet',IN.device,true)} character · ${IN.label('board',IN.device,true)} board · ${IN.device==='pad'?IN.padButtonName(9):'Esc'} menu`,W-pad,pad+108,16,'#7a6e60','right');
  // announcements
  let ay=pad+24;for(const a of G.ann){const age=G.t-a.t;if(age>7)continue;ctx.globalAlpha=age>5.5?1-(age-5.5)/1.5:1;text(a.s,W/2,ay,22,a.c,'center');ay+=24}ctx.globalAlpha=1;
  let boss=null,bd=700;for(const m of G.mobs)if(m.boss){const d=hyp(m.x-P.x,m.y-P.y);if(d<bd){bd=d;boss=m}}
@@ -391,22 +392,23 @@ const nearP=(x,y)=>{const P=G.player;return P&&hyp(x-P.x,y-P.y)<900};
 function applyMe(t,v){if(t==='hurt'){G.hitstop=Math.max(G.hitstop,.045);G.shake=Math.max(G.shake,6);G.hurtT=.35;sfx('hurt')}else if(t==='hitstop')G.hitstop=Math.max(G.hitstop,v);else if(t==='shake')G.shake=Math.max(G.shake,v);else if(t==='level')sfx('level');else if(t==='teleport')G.forceSnap=true}
 function spark(x,y,c){for(let i=0;i<5;i++)G.parts.push({x,y,z:18,vx:rnd(-90,90),vy:rnd(-90,90),vz:rnd(60,160),c,s:1.5,spark:1})}
 function onDeath(e){G.corpses.push({x:e.x,y:e.y,spr:e.spr||'hum',pal:e.pal,scale:e.scale||1,flip:Math.random()<.5,t:G.t,keys:e.kind==='m'?[e.type]:humanKeys(e)});if(G.corpses.length>70)G.corpses.shift();goreDeath(e);if(e.kind==='h')sfx('die')}
-function onWiped(){G.banner={t:6,s:'The world has wiped'};G.corpses=[];G.decals=[];resetSeen();$('#dead').hidden=true;G.deathT=0;sfx('boom');if(MODE==='solo'){saveProf();saveAT()}}
+function onWiped(){G.banner={t:6,s:'The world has wiped'};G.corpses=[];G.decals=[];resetSeen();$('#dead').hidden=true;G.deathT=0;sfx('boom');if(MODE==='solo'){saveProf();saveHOF()}}
 const pvpOK=(a,b)=>a!==b&&!a.dead&&!b.dead&&zoneOf(a)>0&&zoneOf(b)>0;
 function nearestItem(h){let b=null,bd=54;for(const it of G.items){const d=hyp(it.x-h.x,it.y-h.y);if(d<bd){bd=d;b=it}}return b}
 function newView(){return{t:0,wipeAt:7200,doors:[null],geo:{doors:[null],grid:null},mobs:[],humans:[],proj:[],items:[],parts:[],decals:[],corpses:[],texts:[],log:[],ann:[],fx:[],splats:[],fount:[],lights:[],labels:[],shake:0,sx:0,sy:0,cx:0,cy:0,banner:null,hurtT:0,hitstop:0,hbT:0,showMap:false,helpT:30,deathT:0,seen:[],paused:false,player:null,boardT:0,sheetT:0}}
 function resetSeen(){G.seen=[null,[0,0],[0,0],[0,0],[0,0],[0,0]]}
 
 /* ---------- profiles & all-time board (solo) ---------- */
-const AT=store.get('db.alltime',{});
-const saveAT=()=>store.set('db.alltime',AT);
-function bumpAT(h,f){if(h.isPlayer&&prof.guest)return;const r=AT[h.name]||(AT[h.name]={k:0,pk:0,d:0,sk:''});r[f]++;r.sk=topSkills(h)}
+// The leaderboard for Solo: the top 10 scores on this device, kept between wipes.
+const HOF=hofClean(store.get('db.hof',[]));
+const saveHOF=()=>store.set('db.hof',HOF);
+const fmtN=n=>Math.round(n||0).toLocaleString('en-US');
 function saveProf(){if(!prof||prof.guest)return;const all=store.get('db.profiles',{});all[prof.name]=prof;store.set('db.profiles',all)}
 
 /* ---------- input ---------- */
 const IN=createInput({load:()=>store.get('db.binds',null),save:v=>store.set('db.binds',v),hooks:{
  onKeyDown,onPress:press,onStart:padStart,onBack:padBack,onTextField:openOsk,onDevice,onPadChange:()=>{if(!$('#controls').hidden)renderControls()},
- navRoot:()=>{for(const id of['#osk','#controls','#menu','#pick','#dead','#build','#title'])if(!$(id).hidden)return $(id);return null},
+ navRoot:()=>{for(const id of['#osk','#controls','#hofScr','#menu','#pick','#dead','#build','#title'])if(!$(id).hidden)return $(id);return null},
  playing:()=>state==='play'&&!!G&&!uiBlocking(),canvasTarget:t=>t===cv}});
 const uiBlocking=()=>!$('#menu').hidden||!$('#pick').hidden||!$('#dead').hidden||!$('#controls').hidden;
 function moveDir(){const R=IN.held,L=IN.stickL();let dx=(R('right')?1:0)-(R('left')?1:0),dy=(R('down')?1:0)-(R('up')?1:0);if(L){dx=L.x;dy=L.y}return dx||dy?screenToWorldDir(dx,dy):null}
@@ -470,7 +472,7 @@ function startSolo(){MODE='solo';G=newView();resetSeen();
   hit:(e,amt,dir)=>{e.flash=.12;gore(e,amt,dir)},death:e=>onDeath(e),fx:f=>G.fx.push(f),sfx:(n,x,y)=>{if(nearP(x,y))sfx(n)},
   me:(h,t,v)=>{if(h===G.player)applyMe(t,v)},pick:(h,ids)=>{if(h===G.player)openPick(ids)},
   died:(h,k)=>{if(h===G.player){G.deathT=1.6;G.killer=k;prof.deaths=(prof.deaths||0)+1;saveProf()}},
-  spark,wiped:onWiped,stat:(h,f)=>bumpAT(h,f),diff:()=>settings.diff,fast:()=>settings.fast,
+  spark,wiped:onWiped,score:h=>{const r=hofRecord(HOF,h,sim.W.wipeId);if(r)saveHOF();return r},diff:()=>settings.diff,fast:()=>settings.fast,
  },{bots:6,reserve:prof.name});
  const P=sim.addPlayer({name:prof.name,cls:prof.cls,skills:prof.skills,stats:prof.stats,wep:prof.wep});
  G.player=P;syncSolo();G.cx=P.x;G.cy=P.y;state='play';hideAll();audioInit()}
@@ -500,7 +502,7 @@ function onSnap(s){if(!G||G.myId==null)return;const first=!G.player,seen=new Set
   else{h.dead=!!dead;h.tx=x;h.ty=y;h.aim=aim;h.z=z;h.moving=!!mov;h.hp=hpf;h.maxHp=1;h.weapon.type=wt;h.weapon.tier=wtier;h.blocking=!!blk;h.slideT=sl!==null?1:0;if(sl!==null){h.slideX=Math.cos(sl);h.slideY=Math.sin(sl)}}
   hs.push(h)}
  const P=net.ents.get('h'+G.myId);
- if(P){const y=s.you;Object.assign(P,{hp:y.hp,maxHp:y.maxHp,mana:y.mana,maxMana:y.maxMana,stam:y.stam,maxStam:y.maxStam,armor:y.armor,armorMax:y.armorMax,potH:y.potH,potM:y.potM,weapon:y.w,cd:y.cd,spCd:y.spCd,rCd:y.rCd,rAb:y.rAb,buffs:y.buffs,blades:y.blades,kills:y.kills,pk:y.pk,deaths:y.deaths,killProg:y.kp,killsTo:y.kt,skills:y.sk,stats:y.st});
+ if(P){const y=s.you;Object.assign(P,{hp:y.hp,maxHp:y.maxHp,mana:y.mana,maxMana:y.maxMana,stam:y.stam,maxStam:y.maxStam,armor:y.armor,armorMax:y.armorMax,potH:y.potH,potM:y.potM,weapon:y.w,cd:y.cd,spCd:y.spCd,rCd:y.rCd,rAb:y.rAb,buffs:y.buffs,blades:y.blades,score:y.score||0,kills:y.kills,pk:y.pk,deaths:y.deaths,killProg:y.kp,killsTo:y.kt,skills:y.sk,stats:y.st});
   if(prof&&!prof.guest){Object.assign(prof.skills,y.sk);Object.assign(prof.stats,y.st)}
   if(y.boons&&$('#pick').hidden&&!G.pickOpen)openPick(y.boons)}
  const ms=[];
@@ -562,19 +564,22 @@ function renderSheet(){const P=G.player,z=zoneOf(P),cap=ZL[z],w=P.weapon;
  const saved=MODE==='online'?(prof.guest?'Guest, nothing is saved':'Saved on the server'):(prof.guest?'Guest, nothing is saved':'Profile saves automatically');
  $('#sheet').innerHTML=`<h2>${esc(P.name)}</h2><p class="dim small">${esc(PRESET[P.cls]?.name||'')} · ${saved} · orange tick is this ring's cap (${cap})</p><h3>Skills</h3>${sk}<h3>Stats</h3>${st}<h3>Combat</h3><div class="sk"><span>Hit chance</span><i></i><b>${Math.round(hitChance(P,w)*100)}%</b></div><div class="sk"><span>Dodge</span><i></i><b>${Math.round(dodge(P,false)*100)}%</b></div><div class="sk"><span>Crit</span><i></i><b>${Math.round((.03+P.stats.luck*.003)*100)}%</b></div><div class="sk"><span>Sight</span><i></i><b>${Math.round(sightLen(P))}</b></div><p class="dim small" style="margin-top:10px">${esc(IN.label('sheet'))} to close</p>`}
 let boardTab='wipe';
-function renderBoard(){const P=G.player;let list;
- if(MODE==='online'){const d=G.boardData;list=d?(boardTab==='wipe'?d.wipe:d.all):[]}
- else if(boardTab==='wipe')list=G.humans.slice().sort((a,b)=>(b.kills+b.pk*5)-(a.kills+a.pk*5)).map(h=>[h.name,topSkills(h),h.kills,h.pk,h.deaths]);
- else list=Object.entries(AT).sort((a,b)=>(b[1].k+b[1].pk*5)-(a[1].k+a[1].pk*5)).slice(0,20).map(([n,r])=>[n,r.sk||'',r.k,r.pk,r.d]);
- const rows=list.map(r=>`<tr class="${r[0]===P.name?'me':''}"><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td><td class="n">${r[4]}</td></tr>`);
- const note=MODE==='online'?'All-time records reset when the server restarts, until profiles move to Firebase.':'Rivals are AI adventurers.';
- $('#board').innerHTML=`<h2>Leaderboard</h2><div class="tabs"><button data-t="wipe" aria-pressed="${boardTab==='wipe'}">This wipe</button><button data-t="all" aria-pressed="${boardTab==='all'}">All time</button></div><div class="scroll"><table><thead><tr><th>Name</th><th>Top skills</th><th class="n">Kills</th><th class="n">PK</th><th class="n">Deaths</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="5" class="dim">No records yet</td></tr>'}</tbody></table></div><p class="dim small" style="margin-top:8px">${note} ${IN.device==='pad'?esc(IN.label('board'))+(boardTab==='wipe'?' for all time.':' to close.'):esc(IN.label('board'))+' to close.'}</p>`}
+function renderBoard(){const P=G.player,pad=IN.device==='pad',key=esc(IN.label('board'));let body;
+ if(boardTab==='wipe'){
+  const list=MODE==='online'?(G.boardData?.wipe||[]):G.humans.slice().sort((a,b)=>b.score-a.score).map(h=>[h.name,topSkills(h),h.score,h.kills,h.pk]);
+  const rows=list.map(r=>`<tr class="${r[0]===P.name?'me':''}"><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="n">${fmtN(r[2])}</td><td class="n">${r[3]}</td><td class="n">${r[4]}</td></tr>`);
+  body=`<table><thead><tr><th>Name</th><th>Top skills</th><th class="n">Score</th><th class="n">Kills</th><th class="n">PK</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="5" class="dim">No one yet</td></tr>'}</tbody></table>`}
+ else{const list=MODE==='online'?(G.boardData?.all||[]):HOF;
+  const rows=list.map((e,i)=>`<tr class="${e.n===P.name?'me':''}"><td class="n">#${i+1}</td><td>${esc(e.n)}</td><td>${esc(e.k.map(([k,v])=>`${SKN[k]} ${v}`).join(', '))}</td><td class="n">${fmtN(e.s)}</td></tr>`);
+  body=`<table><thead><tr><th class="n">#</th><th>Name</th><th>Top skills</th><th class="n">Score</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="4" class="dim">No scores yet</td></tr>'}</tbody></table>`}
+ const note=boardTab==='wipe'?(MODE==='online'?'Scores reset when the world wipes.':'Rivals are AI adventurers. Scores reset when the world wipes.'):'The best score anyone has reached in a single wipe.'+(MODE==='solo'?' Solo scores on this device.':'');
+ $('#board').innerHTML=`<h2>Leaderboard</h2><div class="tabs"><button data-t="wipe" aria-pressed="${boardTab==='wipe'}">This wipe</button><button data-t="all" aria-pressed="${boardTab==='all'}">Top 10</button></div><div class="scroll">${body}</div><p class="dim small" style="margin-top:8px">${note} ${pad?key+(boardTab==='wipe'?' for the top 10.':' to close.'):key+' to close.'}</p>`}
 $('#board').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){boardTab=b.dataset.t;renderBoard()}});
 
 /* ---------- screens ---------- */
-function hideAll(){['#title','#build','#pick','#dead','#menu','#sheet','#board'].forEach(s=>$(s).hidden=true)}
+function hideAll(){['#title','#build','#pick','#dead','#menu','#sheet','#board','#hofScr'].forEach(s=>$(s).hidden=true)}
 const GIVE_UP=['That\'s all for me','Get me out of here!','Please, no more!','I\'d like to speak to the manager','Tell my mother I tried','Nope. Nope. Nope.','I\'m going home','My ancestors weep','Too much blood, not enough me','I have chores, actually','Retreat! Retreat!','I\'ll just lie here','Let me out of this crypt','This was a mistake','I yield! I yield!','Somebody else\'s turn','Mercy, I beg you','I left the oven on','Back to the surface','I need a hug'];
-function openDead(){$('#giveUpBtn').textContent=pick(GIVE_UP);$('#deadBy').textContent=`Slain by ${G.killer||'the dark'}.`;$('#deadWeps').innerHTML=WTYPES.map(t=>`<button data-w="${t}" ${t===prof.wep?'aria-pressed="true"':''}>${WP[t].names[0]}</button>`).join('');$('#dead').hidden=false;IN.release()}
+function openDead(){$('#giveUpBtn').textContent=pick(GIVE_UP);$('#deadBy').textContent=`Slain by ${G.killer||'the dark'}.`;{const P=G.player,list=MODE==='online'?(G.boardData?.all||[]):HOF,i=list.findIndex(e=>e.n===P.name&&e.s===P.score);$('#deadScore').textContent=`Score this wipe: ${fmtN(P.score)}${P.score&&i>=0?` · #${i+1} on the leaderboard`:''}. Dying doesn't cost points.`}$('#deadWeps').innerHTML=WTYPES.map(t=>`<button data-w="${t}" ${t===prof.wep?'aria-pressed="true"':''}>${WP[t].names[0]}</button>`).join('');$('#dead').hidden=false;IN.release()}
 $('#deadWeps').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;prof.wep=b.dataset.w;saveProf();doAct('respawn',prof.wep);G.forceSnap=true;$('#dead').hidden=true});
 function openMenu(){$('#menu').hidden=false;$('#sheet').hidden=true;$('#board').hidden=true;syncPrompts();if(MODE==='solo')G.paused=true;IN.release();syncMenu()}
 function closeMenu(){$('#menu').hidden=true;if(MODE==='solo')G.paused=!$('#pick').hidden}
@@ -588,23 +593,23 @@ $('#diffSeg').addEventListener('click',e=>{const b=e.target.closest('[data-d]');
 [['#optMusic','music'],['#optSfx','sfx'],['#optShake','shake'],['#optFast','fast']].forEach(([id,k])=>$(id).addEventListener('change',e=>{settings[k]=e.target.checked;saveSettings()}));
 $('#resumeBtn').onclick=closeMenu;
 $('#wipeBtn').onclick=()=>{closeMenu();if(MODE==='solo')sim.wipe()};
-function leaveToTitle(){saveProf();saveAT();const r=net?.room;state='title';G=null;MODE='solo';net=null;hideAll();showTitle();if(r)r.leave()}
+function leaveToTitle(){saveProf();saveHOF();const r=net?.room;state='title';G=null;MODE='solo';net=null;hideAll();showTitle();if(r)r.leave()}
 $('#giveUpBtn').onclick=leaveToTitle;
-$('#quitBtn').onclick=()=>{saveProf();saveAT();const r=net?.room;state='title';G=null;MODE='solo';net=null;hideAll();showTitle();if(r)r.leave()};
+$('#quitBtn').onclick=()=>{saveProf();saveHOF();const r=net?.room;state='title';G=null;MODE='solo';net=null;hideAll();showTitle();if(r)r.leave()};
 
 /* ---------- title & build ---------- */
 function syncMode(){$('#modeSeg').parentElement.hidden=!HAS_SERVER;document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===settings.mode));$('#modeNote').textContent=settings.mode==='online'?'Join a shared room of up to 50 players. PvP outside the 50 ring.':'Play offline against AI rivals. Nothing leaves your browser.'}
 $('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;settings.mode=b.dataset.m;saveSettings();syncMode();showNetErr('');refreshStatus()});
 /* ---------- server status on the title screen (read from the website, never from the game server) ---------- */
 let statusData=null;
-async function refreshStatus(){if(settings.mode!=='online'||$('#title').hidden)return;try{const r=await fetch('./api/status');if(!r.ok)throw 0;const s=await r.json();s.skew=Date.now()-(s.now||Date.now());statusData=s}catch(e){statusData=null}renderStatus()}
+async function refreshStatus(){if(settings.mode!=='online'||$('#title').hidden)return;try{const r=await fetch('./api/status');if(!r.ok)throw 0;const s=await r.json();s.skew=Date.now()-(s.now||Date.now());statusData=s}catch(e){statusData=null}renderStatus();renderHof()}
 function renderStatus(){const el=$('#srvStatus'),s=statusData;if(!s||s.state==='unknown'||settings.mode!=='online'){el.hidden=true;return}el.hidden=false;
  if(s.state==='asleep'){el.innerHTML='<span class="dot sleep"></span>The crypt sleeps. No one is online. The first to enter wakes it, which takes a few seconds.';return}
  const n=s.rooms.reduce((a,r)=>a+r.players,0),r0=s.rooms[0],left=r0?.wipeAt?(r0.wipeAt-(Date.now()-s.skew))/1000:0;
  el.innerHTML=`<span class="dot live"></span>${esc(r0?.name||'Crypt of Ash')} · ${n} player${n===1?'':'s'} online${s.rooms.length>1?` in ${s.rooms.length} rooms`:''}${left>0?` · world wipes in ${fmtT(left)}`:''}`}
 setInterval(refreshStatus,30000);setInterval(()=>{if(!$('#title').hidden&&statusData)renderStatus()},1000);
 function startGame(){if(settings.mode==='online')startOnline();else startSolo()}
-function showTitle(){syncMode();syncPrompts();refreshStatus();const all=store.get('db.profiles',{}),names=Object.keys(all);$('#profs').innerHTML=names.length?names.map(n=>{const p=all[n];return`<div class="prof"><button data-load="${esc(n)}"><span>${esc(n)}</span><small>${esc(PRESET[p.cls]?.name||'')} · ${esc(SKILLS.slice().sort((a,b)=>p.skills[b]-p.skills[a]).slice(0,2).map(s=>SKN[s]+' '+p.skills[s].toFixed(1)).join(', '))}</small></button><button data-del="${esc(n)}" aria-label="Delete ${esc(n)}">×</button></div>`}).join(''):'<p class="dim small">No saved heroes yet.</p>';$('#title').hidden=false}
+function showTitle(){syncMode();syncPrompts();refreshStatus();renderHof();const all=store.get('db.profiles',{}),names=Object.keys(all);$('#profs').innerHTML=names.length?names.map(n=>{const p=all[n];return`<div class="prof"><button data-load="${esc(n)}"><span>${esc(n)}</span><small>${esc(PRESET[p.cls]?.name||'')} · ${esc(SKILLS.slice().sort((a,b)=>p.skills[b]-p.skills[a]).slice(0,2).map(s=>SKN[s]+' '+p.skills[s].toFixed(1)).join(', '))}</small></button><button data-del="${esc(n)}" aria-label="Delete ${esc(n)}">×</button></div>`}).join(''):'<p class="dim small">No saved heroes yet.</p>';$('#title').hidden=false}
 $('#profs').addEventListener('click',e=>{const l=e.target.closest('[data-load]'),d=e.target.closest('[data-del]');const all=store.get('db.profiles',{});if(l){prof=all[l.dataset.load];prof.guest=false;startGame()}else if(d){if(d.dataset.confirm){delete all[d.dataset.del];store.set('db.profiles',all);showTitle()}else{d.dataset.confirm='1';d.textContent='Delete?'}}});
 let B=null;
 $('#newProf').addEventListener('submit',e=>{e.preventDefault();const n=$('#pname').value.trim().replace(/\s+/g,' ').slice(0,16);if(!n)return;const all=store.get('db.profiles',{});if(all[n]){prof=all[n];prof.guest=false;startGame();return}openBuild(n,false)});
@@ -628,7 +633,7 @@ $('#enterBtn').onclick=()=>{prof={name:B.name,guest:B.guest,cls:B.cls,skills:{..
 /* ---------- keys, mouse and controller ---------- */
 // Keys the game handles itself before bound actions: Esc for the menu, 1–3 for boons. Returns true to stop there.
 function onKeyDown(e){const k=e.key;
- if(k==='Escape'){if(!$('#osk').hidden){closeOsk();return true}if(!$('#controls').hidden){closeControls();return true}}
+ if(k==='Escape'){if(!$('#hofScr').hidden){closeHof();return true}if(!$('#osk').hidden){closeOsk();return true}if(!$('#controls').hidden){closeControls();return true}}
  if(state!=='play'||!G)return true;
  if(k==='Escape'){if(!$('#menu').hidden)closeMenu();else if($('#pick').hidden&&$('#dead').hidden)openMenu();return true}
  if(!$('#pick').hidden){if(['1','2','3'].includes(k))choose(+k-1);return true}
@@ -645,7 +650,7 @@ function press(a,dev){if(state!=='play'||!G)return;const P=G.player;
  if(P.dead)return;
  if(['special','ability','jump','pickup','slide','potH','potM'].includes(a))doAct(a)}
 function padStart(){if(!$('#osk').hidden||!$('#controls').hidden)return;if(state!=='play'||!G)return;if(!$('#menu').hidden)closeMenu();else if($('#pick').hidden&&$('#dead').hidden)openMenu()}
-function padBack(root){if(root.id==='osk')closeOsk();else if(root.id==='controls')closeControls();else if(root.id==='menu')closeMenu();else if(root.id==='build')$('#backBtn').click()}
+function padBack(root){if(root.id==='osk')closeOsk();else if(root.id==='controls')closeControls();else if(root.id==='menu')closeMenu();else if(root.id==='build')$('#backBtn').click();else if(root.id==='hofScr')closeHof()}
 function onDevice(d){document.body.classList.toggle('pad',d==='pad');syncPrompts();if(G&&!$('#sheet').hidden)renderSheet();if(G&&!$('#board').hidden)renderBoard()}
 // Button names shown in menus follow whichever device was used last.
 function helpText(dev){const L=a=>IN.label(a,dev),or=a=>IN.labels(a,dev).join(' or ');
@@ -673,6 +678,21 @@ $('#optAssist').addEventListener('change',e=>{settings.aimAssist=e.target.checke
 $('#optRumble').addEventListener('change',e=>{settings.rumble=e.target.checked;saveSettings();if(settings.rumble)IN.rumble(.5,.5,150)});
 $('#aimSeg').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;settings.stickAim=b.dataset.a;saveSettings();renderControls()});
 $('#ctlBtn').onclick=openControls;$('#ctlTitleBtn').onclick=openControls;
+/* ---------- leaderboard (arcade style) ---------- */
+const SKA={swords:'SWD',macing:'MAC',archery:'ARC',magery:'MAG',healing:'HEA',sight:'SGT'};
+const hofList=()=>settings.mode==='online'&&HAS_SERVER?hofClean(statusData?.top):HOF;
+function hofRows(list,n,head){const me=prof?.name;let h=head?'<li class="hd" aria-hidden="true"><span>RANK</span><span>NAME</span><span class="sks">SKILLS</span><span class="sc">SCORE</span></li>':'';
+ for(let i=0;i<n;i++){const e=list[i],cls=`r${Math.min(i+1,4)}${e&&e.n===me?' me':''}${e?'':' empty'}`;
+  const sc=String(e?e.s:0).padStart(7,'0'),lead=e&&e.s?sc.match(/^0*/)[0]:sc,rest=sc.slice(lead.length);
+  const full=e?e.k.map(([k,v])=>`${SKN[k]} ${v}`).join(', '):'';
+  h+=`<li class="${cls}"><span class="rk">#${i+1}</span><span class="nm">${e?esc(e.n.toUpperCase()):'---'}</span><span class="sks" title="${esc(full)}">${e?e.k.map(([k,v])=>`${SKA[k]} ${v}`).join(' '):''}</span><span class="sc" aria-label="${e?e.s:0} points"><i>${lead}</i>${rest}</span></li>`}
+ return h}
+function renderHof(){const list=hofList();$('#hofMini').innerHTML=hofRows(list,3);
+ if(!$('#hofScr').hidden){$('#hofList').innerHTML=hofRows(list,10,true);
+  $('#hofNote').textContent=settings.mode==='online'&&HAS_SERVER?'The best score anyone has reached in a single wipe.':'The best score reached in a single wipe. Solo scores are kept on this device.'}}
+function openHof(){$('#title').hidden=true;$('#hofScr').hidden=false;renderHof();$('#hofBack').focus()}
+function closeHof(){$('#hofScr').hidden=true;$('#title').hidden=false;$('#hofBtn').focus()}
+$('#hofBtn').onclick=openHof;$('#hofBack').onclick=closeHof;
 /* ---------- on-screen keyboard for typing a name with a controller ---------- */
 let oskField=null;
 function openOsk(el){oskField=el;$('#oskOut').textContent=el.value||'';$('#osk').hidden=false;$('#oskKeys button').focus()}
@@ -686,8 +706,8 @@ function padFeel(P){if(!settings.rumble||IN.device!=='pad'){G.lastHp=P.hp;G.wasD
  if(G.lastHp!=null&&P.hp<G.lastHp-.5){const f=clamp((G.lastHp-P.hp)/P.maxHp*4,.15,1);IN.rumble(f,f*.6,90+f*120)}G.lastHp=P.hp;
  if(P.dead&&!G.wasDead)IN.rumble(1,1,600);G.wasDead=P.dead;
  for(const f of G.fx)if(f.type==='parry'&&!f._r){f._r=1;if(hyp(f.x-P.x,f.y-P.y)<12)IN.rumble(.4,1,160)}}
-addEventListener('pagehide',()=>{saveProf();saveAT()});
-addEventListener('beforeunload',e=>{if(state==='play'){saveProf();saveAT();e.preventDefault();e.returnValue=''}});
+addEventListener('pagehide',()=>{saveProf();saveHOF()});
+addEventListener('beforeunload',e=>{if(state==='play'){saveProf();saveHOF();e.preventDefault();e.returnValue=''}});
 document.addEventListener('click',()=>audioInit(),{once:true});
 addEventListener('gamepadconnected',()=>{audioInit();syncPrompts()});
 

@@ -33,7 +33,7 @@ export class AshRoom extends Room {
       died: (h, k) => priv(h, ['died', k]),
       spark: (x, y, c) => pos(x, y, ['spark', r(x), r(y), c]),
       wiped: () => { this.wiped = true; statusChanged(); },
-      stat: (h, f) => { if (h.isPlayer && h.meta?.guest) return; profiles.bump(h.name, f, topSkills(h)); },
+      score: h => { const r = profiles.score(h, this.sim.W.wipeId); if (r) statusChanged(); return r; },
       diff: () => this.diff,
       fast: () => this.fast,
     };
@@ -82,8 +82,8 @@ export class AshRoom extends Room {
   board() {
     const W = this.sim.W;
     return {
-      wipe: W.humans.map(h => [h.name, topSkills(h), h.kills, h.pk, h.deaths, h.isPlayer ? 1 : 0]).sort((a, b) => (b[2] + b[3] * 5) - (a[2] + a[3] * 5)),
-      all: profiles.top(20),
+      wipe: W.humans.map(h => [h.name, topSkills(h), h.score, h.kills, h.pk, h.isPlayer ? 1 : 0]).sort((a, b) => b[2] - a[2]),
+      all: profiles.top(),
     };
   }
 
@@ -115,7 +115,7 @@ export class AshRoom extends Room {
       you: { id: me.id, hp: f2(me.hp), maxHp: me.maxHp, mana: f2(me.mana), maxMana: me.maxMana, stam: f2(me.stam), maxStam: me.maxStam,
         armor: me.armor, armorMax: me.armorMax, potH: me.potH, potM: me.potM, w: me.weapon, cd: f2(me.cd), spCd: f2(me.spCd), rCd: f2(me.rCd),
         rAb: me.rAb, buffs: { might: b.might, haste: b.haste, fleet: b.fleet, manaT: f2(b.manaT), regenT: f2(b.regenT) }, blades: f2(me.blades),
-        kills: me.kills, pk: me.pk, deaths: me.deaths, dead: me.dead ? 1 : 0, kp: me.killProg, kt: me.killsTo, sk: me.skills, st: me.stats, boons: me.boons },
+        score: me.score, kills: me.kills, pk: me.pk, deaths: me.deaths, dead: me.dead ? 1 : 0, kp: me.killProg, kt: me.killsTo, sk: me.skills, st: me.stats, boons: me.boons },
     };
   }
 }

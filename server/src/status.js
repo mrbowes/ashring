@@ -8,6 +8,8 @@ const URL = process.env.STATUS_URL;
 const SECRET = process.env.STATUS_SECRET;
 const MIN_GAP = 90_000, HEARTBEAT = 600_000;
 
+import { profiles } from './profiles.js';
+
 export const rooms = new Set();
 let lastAt = 0, lastBody = '', dirty = false, timer = null;
 
@@ -20,6 +22,7 @@ function summary(state) {
       max: r.maxClients,
       wipeAt: Math.round((Date.now() + (r.sim.W.wipeAt - r.sim.W.t) * 1000) / 10000) * 10000,
     })),
+    top: profiles.top(),
   };
 }
 
@@ -44,8 +47,13 @@ export function statusChanged() {
   if ((n > 0) !== (lastPlayers > 0) && timer) { lastPlayers = n; push('awake'); } else lastPlayers = n;
 }
 
-export function startStatus() {
+export async function startStatus() {
   if (!URL || !SECRET) { console.log('Status push off (set STATUS_URL and STATUS_SECRET to turn it on).'); return; }
+  // The leaderboard lives in memory here, so pick it back up from the website after a restart.
+  try {
+    const res = await fetch(URL, { signal: AbortSignal.timeout(5000) });
+    if (res.ok) { const s = await res.json(); profiles.seed(s.top); }
+  } catch (e) { console.warn(`leaderboard restore failed: ${e.message}`); }
   push('awake', true);
   timer = setInterval(() => {
     const since = Date.now() - lastAt;
