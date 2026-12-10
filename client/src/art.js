@@ -66,25 +66,28 @@ export function slicePoint(sheet, name, fi) {
   return k;
 }
 
-// White flash and dark corpse versions, made once per sheet.
+// White flash, dark corpse and one-colour silhouette (for outlines) versions, made once per sheet.
 function variant(sheet, v) {
   const id = '_' + v; if (sheet[id]) return sheet[id];
   const c = document.createElement('canvas'); c.width = sheet.img.width; c.height = sheet.img.height;
   const g = c.getContext('2d'); g.drawImage(sheet.img, 0, 0);
-  g.globalCompositeOperation = v === 'w' ? 'source-in' : 'source-atop';
-  g.fillStyle = v === 'w' ? '#ffffff' : 'rgba(24,0,2,.62)'; g.fillRect(0, 0, c.width, c.height);
+  const solid = v === 'w' || v[0] === '#';
+  g.globalCompositeOperation = solid ? 'source-in' : 'source-atop';
+  g.fillStyle = v === 'w' ? '#ffffff' : solid ? v : 'rgba(24,0,2,.62)'; g.fillRect(0, 0, c.width, c.height);
   return (sheet[id] = c);
 }
 
 // Draw frame `fi` with its anchor at (x, y). `u` is screen pixels per art pixel.
 // anchor: 'feet' (slice "feet" or bottom centre), 'center', or a slice name such as 'grip'.
-export function drawFrame(ctx, sheet, fi, x, y, u, { flip = false, flipY = false, rot = 0, anchor = 'feet', v = '', alpha = 1 } = {}) {
+// outline: a colour for a 1-pixel outline around the sprite (magic gear).
+export function drawFrame(ctx, sheet, fi, x, y, u, { flip = false, flipY = false, rot = 0, anchor = 'feet', v = '', alpha = 1, outline = null } = {}) {
   const f = sheet.frames[fi]; if (!f) return;
   let ax = sheet.w / 2, ay = sheet.h;
   if (anchor === 'center') ay = sheet.h / 2;
   else { const s = slicePoint(sheet, anchor === 'feet' ? 'feet' : anchor, fi); if (s) { ax = s.px; ay = s.py; } else if (anchor !== 'feet') { ax = 0; ay = sheet.h / 2; } }
   ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.scale(flip ? -u : u, flipY ? -u : u);
   if (alpha !== 1) ctx.globalAlpha *= alpha;
+  if (outline) { const o = variant(sheet, outline); for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(o, f.x, f.y, f.w, f.h, f.ox - ax + dx, f.oy - ay + dy, f.w, f.h); }
   ctx.drawImage(v ? variant(sheet, v) : sheet.img, f.x, f.y, f.w, f.h, f.ox - ax, f.oy - ay, f.w, f.h);
   ctx.restore();
 }

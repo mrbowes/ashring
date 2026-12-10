@@ -1,4 +1,5 @@
 // Shared game data and math. Used by the browser client and the game server.
+import { weaponName, armorName } from './magic.js';
 export const TAU=Math.PI*2;
 export const rnd=(a,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 export const ri=(a,b)=>Math.floor(a+Math.random()*(b-a+1));
@@ -39,8 +40,9 @@ export const WP={
  bow:{skill:'archery',cd:.5,range:650,dmg:[9,14,21,30],names:['Shortbow','Heavy Crossbow','Repeating Crossbow','Grandmaster Longbow'],sp:'Volley'},
  staff:{skill:'magery',cd:.55,range:560,dmg:[9,15,23,33],names:['Gnarled Staff','Greater Staff','Master Staff','Archmage Staff'],sp:'Fire Nova'}};
 export const WTYPES=['sword','mace','staff','bow'];
-export const TIER_REQ=[0,75,90,100],TIER_N=['Basic','Greater','Master','Grandmaster'],TIER_C=['#bdb6a8','#5ea8ff','#c27dff','#ffb52e'];
-export const wname=w=>WP[w.type].names[w.tier]+(w.lvl?' +'+w.lvl:'');
+// Base tiers are told apart by their metal; blue, purple and gold mean magic (see magic.js).
+export const TIER_REQ=[0,75,90,100],TIER_N=['Basic','Greater','Master','Grandmaster'],TIER_C=['#a39c8e','#c9ced6','#e6e1d4','#fff1d0'];
+export const wname=w=>weaponName(w);
 export const MT={
  skeleton:{name:'Skeleton',hp:26,dmg:6,spd:80,rad:13,pal:'bone',blood:'#d8cfb6'},
  goblin:{name:'Goblin',hp:18,dmg:5,spd:118,rad:11,pal:'gob',scale:.8,flesh:1},
@@ -73,7 +75,7 @@ export const coneHalf=h=>.62+h.skills.sight*.003;
 export const hitChance=(h,w)=>clamp(.1+h.skills[WP[w.type].skill]*.0075+h.stats.dex*.0015,.05,.98);
 export const dodge=(t,proj)=>{const s=t.stats;return Math.min(.4,s.dex*.001+s.luck*.0015+s.speed*(proj?.0018:.0006))};
 export const topSkills=h=>SKILLS.slice().sort((a,b)=>h.skills[b]-h.skills[a]).slice(0,2).map(s=>SKN[s]+' '+h.skills[s].toFixed(1)).join(', ');
-export const itemLabel=it=>it.k==='w'?wname(it.w):it.k==='potH'?'Health potion':it.k==='potM'?'Mana potion':`Armor (${it.v} hits)`;
+export const itemLabel=it=>it.k==='w'?wname(it.w):it.k==='potH'?'Health potion':it.k==='potM'?'Mana potion':armorName(it.v,it.mg);
 export const RAB={chain:{name:'Chain Lightning',c:'#9fd8ff'},nova:{name:'Blood Nova',c:'#e0313f'},blink:{name:'Shadow Step',c:'#a37bff'},blades:{name:'Spectral Blades',c:'#7dffd2'}};
 export const BOONS=[
  {id:'might',cat:'Performance',name:'Butcher\'s Might',d:'+20% damage until the wipe.',w:3,f:h=>h.buffs.might++},

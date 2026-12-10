@@ -6,6 +6,7 @@ import {
   hitChance, dodge,
 } from './constants.js';
 import { mobPoints, pkPoints } from './scores.js';
+import { rollRarity, rollWeaponMagic, rollArmorMagic, ELEM, ELEM_TUNING, RAR_C, describeMagic, armorName } from './magic.js';
 import { inDoor, wallResolve, moveEntity, clampBand, steer, humanMove, startJump, startSlide, buildGeo, blockedByObs, BLOCK } from './geo.js';
 
 export const WIPE_SECONDS = 7200;
@@ -32,11 +33,32 @@ export function createSim(envIn = {}, opts = {}) {
   function recalc(h) { const s = h.stats; h.maxHp = 80 + s.str * 1.2; h.maxMana = 30 + s.int * 1.4; h.maxStam = 60 + s.dex * .5 + s.str * .3; }
   function respawnHuman(h, wtype) {
     h.dead = false; h.rad = 14; const a = rnd(TAU), r = rnd(30, 130); h.x = Math.cos(a) * r; h.y = Math.sin(a) * r; h.pr = r;
-    h.weapon = { type: wtype || h.pref || 'sword', tier: 0, lvl: 0 }; h.potH = 2; h.potM = 1; h.armor = h.armorMax = 6;
+    h.weapon = { type: wtype || h.pref || 'sword', tier: 0, lvl: 0 }; h.potH = 2; h.potM = 1; h.armor = h.armorMax = 6; h.amg = null;
     h.buffs = { might: 0, haste: 0, fleet: 0, manaT: 0, regenT: 0 }; h.rAb = null; h.blades = 0; h.bladeA = 0; h.bladeT = 0;
-    recalc(h); h.hp = h.maxHp; h.mana = h.maxMana; h.stam = h.maxStam;
+    h.burn = h.poison = null; h.chill = 0; applyGear(h); h.hp = h.maxHp; h.mana = h.maxMana; h.stam = h.maxStam;
     h.cd = h.spCd = h.rCd = h.potCd = 0; h.z = 0; h.vz = 0; h.slideT = 0; h.slideCd = 0; h.target = null; h.grudge = null;
     h.swing = 0; h.respawn = 0; h.wp = null; h.killer = null; h.blocking = false; h.blockT0 = -99; h.guardT = 0;
+  }
+  // Magic gear: stat and skill bonuses are added onto h.stats and h.skills while the item is worn
+  // (h.gearBon remembers how much, so saving can take them off again). Armor only counts while it holds.
+  function applyGear(h) {
+    const want = { sk: {}, st: {} }, add = (o, src) => { for (const k in src || {}) o[k] = (o[k] || 0) + src[k]; };
+    const wm = h.weapon?.mg, am = h.armor > 0 ? h.amg : null;
+    if (wm) { add(want.st, wm.st); add(want.sk, wm.sk); }
+    if (am) add(want.st, am.st);
+    const old = h.gearBon || { sk: {}, st: {} };
+    for (const [kind, obj] of [['sk', h.skills], ['st', h.stats]]) {
+      for (const k of new Set([...Object.keys(old[kind]), ...Object.keys(want[kind])]))
+        obj[k] = Math.round(((obj[k] || 0) + (want[kind][k] || 0) - (old[kind][k] || 0)) * 10) / 10;
+    }
+    h.gearBon = want; h.armOn = h.armor > 0;
+    h.gear = { pow: wm?.pow || 0, spd: wm?.spd || 0, def: am?.def || 0, mv: am?.mv || 0, reg: am?.reg || null, rv: am?.rv || 0 };
+    recalc(h); if (h.hp > h.maxHp) h.hp = h.maxHp; if (h.mana > h.maxMana) h.mana = h.maxMana;
+  }
+  // Skills and stats without gear bonuses, for saving.
+  function baseOf(h) {
+    const b = h.gearBon || { sk: {}, st: {} }, strip = (o, d) => { const out = {}; for (const k in o) out[k] = Math.round((o[k] - (d[k] || 0)) * 10) / 10; return out; };
+    return { skills: strip(h.skills, b.sk), stats: strip(h.stats, b.st) };
   }
   function addPlayer(p) {
     const name = uniqueName(p.name);
@@ -95,12 +117,43 @@ export function createSim(envIn = {}, opts = {}) {
       let p = hitChance(a, w); if (t.kind === 'h') p -= dodge(t, !Wd.melee);
       if (Math.random() > p) { floatText(t, 'miss', '#9a9a9a', 16); if (a.isPlayer) sfx('miss', a); gainSkill(a, sk, t); return false; }
     }
-    let dmg = Wd.dmg[w.tier] * (.4 + sv / 100) * (1 + w.lvl * .15) * (1 + .2 * a.buffs.might) * (o.mult || 1);
+    let dmg = Wd.dmg[w.tier] * (.4 + sv / 100) * (1 + w.lvl * .15) * (1 + .2 * a.buffs.might) * (1 + (w.mg?.pow || 0) / 100) * (o.mult || 1);
     if (Wd.melee) dmg *= 1 + st.str / 180; else if (sk === 'magery') dmg *= 1 + st.int / 180; else dmg *= 1 + st.dex / 220;
     if (t.kind === 'm') { if (sk === 'swords' && t.flesh) dmg *= 1.3; if (sk === 'macing' && t.armorMax > 0) dmg *= 1.35; }
     const crit = Math.random() < .03 + st.luck * .003; if (crit) dmg *= 2;
     dealDamage(t, dmg, a, { crit, mace: sk === 'macing', magic: sk === 'magery', dirA: Math.atan2(t.y - a.y, t.x - a.x) });
+    if (w.mg?.fx && Math.random() < ELEM_TUNING.proc[w.mg.r]) elementBurst(a, t, w.mg, dmg);
     gainSkill(a, sk, t); statGainFor(a, sk); return true;
+  }
+  // Fire, ice and poison weapons: a burst around the target, then burning, poison or a slow.
+  // Burning and poison don't stack: a new one replaces the old if it's stronger, and restarts the clock.
+  function elementBurst(a, t, mg, hitDmg) {
+    const T = ELEM_TUNING, R = T.radius[mg.r], x = t.x, y = t.y, burst = hitDmg * T.burst[mg.r];
+    env.fx({ type: mg.fx, x, y, r: R, t: .45, max: .45, c: ELEM[mg.fx].c }); sfx(mg.fx === 'ice' ? 'block' : 'boom', t);
+    for (const u of targets(a)) {
+      if (u.dead || hyp(u.x - x, u.y - y) > R + u.rad) continue;
+      dealDamage(u, burst * (u === t ? 1 : .7), a, { magic: true, elem: mg.fx, dirA: Math.atan2(u.y - y, u.x - x) });
+      if (u.dead) continue;
+      if (mg.fx === 'fire') { const dps = hitDmg * T.burnDps[mg.r]; if (!u.burn || dps >= u.burn.dps) u.burn = { dps, t: T.burnTime, src: a }; else u.burn.t = T.burnTime; }
+      else if (mg.fx === 'poison') { const dps = hitDmg * T.poisonDps[mg.r]; if (!u.poison || dps >= u.poison.dps) u.poison = { dps, t: T.poisonTime, src: a }; else u.poison.t = T.poisonTime; }
+      else { u.chill = Math.max(u.chill || 0, rnd(T.chill[0], T.chill[1])); floatText(u, 'slowed', ELEM.ice.c, 15); }
+    }
+  }
+  // Burning, poison and chill wearing off; damage over time lands in small chunks.
+  function statusTick(e, dt) {
+    if (e.chill > 0) e.chill -= dt;
+    for (const k of ['burn', 'poison']) {
+      const s = e[k]; if (!s) continue;
+      s.t -= dt; s.acc = (s.acc || 0) + s.dps * dt;
+      if (s.acc >= 3 || s.t <= 0) { const d = s.acc; s.acc = 0; dotDamage(e, d, s.src, k); }
+      if (s.t <= 0 && e[k] === s) e[k] = null;
+    }
+  }
+  function dotDamage(e, dmg, src, kind) {
+    if (e.dead || dmg <= 0) return;
+    if (src && (src.dead || !W.humans.includes(src))) src = null;
+    e.hp -= dmg; floatText(e, Math.round(dmg), kind === 'burn' ? '#ff9a3a' : '#8dff5a', 14);
+    if (e.hp <= 0) { e.burn = e.poison = null; if (e.kind === 'm') killMob(e, src); else killHuman(e, src); }
   }
   function dealDamage(t, dmg, src, o = {}) {
     if (t.dead) return;
@@ -122,7 +175,7 @@ export function createSim(envIn = {}, opts = {}) {
           if (t.stam <= 0) guardBreak(t);
         }
       }
-      if (!blocked && t.armor > 0) { dmg *= .55; t.armor--; if (t.armor === 0) log(t, 'Your armor shatters!', '#ff7a7a'); }
+      if (!blocked && t.armor > 0) { dmg *= .55 * (1 - (t.gear?.def || 0) / 100); t.armor--; if (t.armor === 0) log(t, 'Your armor shatters!', '#ff7a7a'); }
       t.hp -= dmg; env.hit(t, 4, o.dirA); floatText(t, Math.round(dmg), '#ff5544');
       if (t.isPlayer) env.me(t, 'hurt', 0);
       if (t.hp <= 0) killHuman(t, src);
@@ -164,6 +217,7 @@ export function createSim(envIn = {}, opts = {}) {
   function killHuman(t, src) {
     t.dead = true; t.hp = 0; t.deaths++; env.stat?.(t, 'd'); env.death(t); sfx('die', t);
     W.items.push({ id: nextId++, k: 'w', w: t.weapon, x: t.x, y: t.y });
+    if (t.amg) W.items.push({ id: nextId++, k: 'armor', v: t.armorMax, mg: t.amg, x: t.x + rnd(-20, 20), y: t.y + rnd(-20, 20) });
     for (let i = 0; i < t.potH; i++) W.items.push({ id: nextId++, k: 'potH', x: t.x + rnd(-24, 24), y: t.y + rnd(-24, 24) });
     for (let i = 0; i < t.potM; i++) W.items.push({ id: nextId++, k: 'potM', x: t.x + rnd(-24, 24), y: t.y + rnd(-24, 24) });
     trimItems();
@@ -174,25 +228,27 @@ export function createSim(envIn = {}, opts = {}) {
   }
   function rollTier(z, boss) { const r = Math.random(); if (z >= 5 && r < (boss ? .25 : .04)) return 3; if (z >= 4 && r < (boss ? .4 : .12)) return 2; if (z >= 2 && r < (boss ? .6 : .25)) return 1; return 0; }
   function trimItems() { if (W.items.length > 220) W.items.splice(0, W.items.length - 220); }
+  function magicWeapon(z, boss, base) { const r = rollRarity(z, boss), mg = rollWeaponMagic(r); return mg ? { ...base, mg } : base; }
+  function armorDrop(z, boss, v) { const mg = rollArmorMagic(rollRarity(z, boss)); return mg ? { k: 'armor', v, mg } : { k: 'armor', v }; }
   function dropLoot(m) {
     const z = m.z, at = () => ({ id: nextId++, x: m.x + rnd(-20, 20), y: m.y + rnd(-20, 20) });
-    if (m.boss) { W.items.push({ k: 'w', w: { type: pick(WTYPES), tier: rollTier(z, true), lvl: 1 + (z >= 3 ? 1 : 0) }, ...at() }, { k: 'potH', ...at() }, { k: 'potM', ...at() }); if (z >= 1) W.items.push({ k: 'armor', v: 6 + z + ri(1, 2), ...at() }); trimItems(); return; }
+    if (m.boss) { W.items.push({ k: 'w', w: magicWeapon(z, true, { type: pick(WTYPES), tier: rollTier(z, true), lvl: 1 + (z >= 3 ? 1 : 0) }), ...at() }, { k: 'potH', ...at() }, { k: 'potM', ...at() }); if (z >= 1) W.items.push({ ...armorDrop(z, true, 6 + z + ri(1, 2)), ...at() }); trimItems(); return; }
     if (Math.random() < .12) W.items.push({ k: Math.random() < .7 ? 'potH' : 'potM', ...at() });
-    if (Math.random() < .055) { const r = Math.random(); W.items.push({ k: 'w', w: { type: pick(WTYPES), tier: rollTier(z, false), lvl: r < .02 ? 2 : r < .1 ? 1 : 0 }, ...at() }); }
-    if (z >= 1 && Math.random() < .025) W.items.push({ k: 'armor', v: 5 + z + ri(0, 1), ...at() });
+    if (Math.random() < .055) { const r = Math.random(); W.items.push({ k: 'w', w: magicWeapon(z, false, { type: pick(WTYPES), tier: rollTier(z, false), lvl: r < .02 ? 2 : r < .1 ? 1 : 0 }), ...at() }); }
+    if (z >= 1 && Math.random() < .025) W.items.push({ ...armorDrop(z, false, 5 + z + ri(0, 1)), ...at() });
     trimItems();
   }
 
   /* ---------- skill & stat gain ---------- */
   function gainSkill(h, sk, t, mult = 1) {
-    if (!h.isPlayer) return; const z = zoneOf(h), cap = ZL[z], v = h.skills[sk]; if (v >= 100) return;
+    if (!h.isPlayer) return; const z = zoneOf(h), cap = ZL[z], bon = h.gearBon?.sk[sk] || 0, v = h.skills[sk] - bon; if (v >= 100) return;
     if (v >= cap) { const k = sk + z; if (!h.capWarn[k]) { h.capWarn[k] = 1; log(h, `You can learn nothing more of ${SKN[sk]} here. Seek the ${Math.min(100, cap + 10)} ring.`, '#c9a0c0'); } return; }
     let ch = .35 * (1 - v / 115) * mult; if (t && (t.boss || t.kind === 'h')) ch *= 2; const fast = env.fast(); if (fast) ch = 1;
-    if (Math.random() < ch) { const inc = fast ? 1 : .1; h.skills[sk] = Math.min(cap, Math.round((v + inc) * 10) / 10); h.dirty = true; log(h, `Your ${SKN[sk]} skill has increased by ${inc.toFixed(1)}. It is now ${h.skills[sk].toFixed(1)}.`, '#8fd0ff'); }
+    if (Math.random() < ch) { const inc = fast ? 1 : .1; const nv = Math.min(cap, Math.round((v + inc) * 10) / 10); h.skills[sk] = Math.round((nv + bon) * 10) / 10; h.dirty = true; log(h, `Your ${SKN[sk]} skill has increased by ${inc.toFixed(1)}. It is now ${nv.toFixed(1)}${bon ? ` (${h.skills[sk].toFixed(1)} with your gear)` : ''}.`, '#8fd0ff'); }
   }
   function statGain(h, st, ch) {
-    if (!h.isPlayer) return; const v = h.stats[st]; if (v >= 100) return; const fast = env.fast();
-    if (Math.random() < ch * (fast ? 10 : 1)) { const inc = fast ? 1 : .1; h.stats[st] = Math.min(100, Math.round((v + inc) * 10) / 10); h.dirty = true; recalc(h); log(h, `Your ${STN[st]} has increased. It is now ${h.stats[st].toFixed(1)}.`, '#b6f2a0'); }
+    if (!h.isPlayer) return; const bon = h.gearBon?.st[st] || 0, v = h.stats[st] - bon; if (v >= 100) return; const fast = env.fast();
+    if (Math.random() < ch * (fast ? 10 : 1)) { const inc = fast ? 1 : .1; const nv = Math.min(100, Math.round((v + inc) * 10) / 10); h.stats[st] = Math.round((nv + bon) * 10) / 10; h.dirty = true; recalc(h); log(h, `Your ${STN[st]} has increased. It is now ${nv.toFixed(1)}.`, '#b6f2a0'); }
   }
   function statGainFor(h, sk) { if (sk === 'swords' || sk === 'macing') { statGain(h, 'str', .05); statGain(h, 'dex', .02); } else if (sk === 'magery') { statGain(h, 'int', .05); statGain(h, 'luck', .02); } else if (sk === 'archery') { statGain(h, 'dex', .05); statGain(h, 'luck', .02); } }
 
@@ -200,13 +256,13 @@ export function createSim(envIn = {}, opts = {}) {
   function humanAttack(h) {
     if (h.cd > 0 || h.dead || h.slideT > 0 || h.blocking) return; const w = h.weapon, Wd = WP[w.type];
     if (w.type === 'staff') { if (h.mana < 4) return; h.mana -= 4; } else { const c = w.type === 'bow' ? 3 : 6; if (h.stam < c) return; h.stam -= c; }
-    h.cd = Wd.cd / (1 + .12 * h.buffs.haste);
+    h.cd = Wd.cd / (1 + .12 * h.buffs.haste) / (1 + (w.mg?.spd || 0) / 100);
     if (Wd.melee) {
-      h.swing = 1; sfx('swing', h); env.fx({ type: 'arc', x: h.x, y: h.y, r: Wd.range, a: h.aim, w: Wd.arc, t: .14, max: .14, c: TIER_C[w.tier] });
+      h.swing = 1; sfx('swing', h); env.fx({ type: 'arc', x: h.x, y: h.y, r: Wd.range, a: h.aim, w: Wd.arc, t: .14, max: .14, c: w.mg?.fx ? ELEM[w.mg.fx].c : w.mg ? RAR_C[w.mg.r] : TIER_C[w.tier] });
       for (const t of targets(h)) { const d = hyp(t.x - h.x, t.y - h.y); if (d > Wd.range + t.rad) continue; if (Math.abs(angDiff(Math.atan2(t.y - h.y, t.x - h.x), h.aim)) > Wd.arc / 2 && d > t.rad + h.rad + 4) continue; resolveHit(h, t); }
     } else {
       const bow = w.type === 'bow', sp = bow ? 820 : 560;
-      W.proj.push({ id: nextId++, x: h.x + Math.cos(h.aim) * 16, y: h.y + Math.sin(h.aim) * 16, vx: Math.cos(h.aim) * sp, vy: Math.sin(h.aim) * sp, life: Wd.range / sp, owner: h, w: { ...w }, type: bow ? 'arrow' : 'bolt', rad: 7, pierce: 0, hit: new Set(), c: TIER_C[w.tier] });
+      W.proj.push({ id: nextId++, x: h.x + Math.cos(h.aim) * 16, y: h.y + Math.sin(h.aim) * 16, vx: Math.cos(h.aim) * sp, vy: Math.sin(h.aim) * sp, life: Wd.range / sp, owner: h, w: { ...w }, type: bow ? 'arrow' : 'bolt', rad: 7, pierce: 0, hit: new Set(), c: w.mg?.fx ? ELEM[w.mg.fx].c : w.mg ? RAR_C[w.mg.r] : TIER_C[w.tier] });
       sfx(bow ? 'bow' : 'zap', h);
     }
   }
@@ -245,10 +301,18 @@ export function createSim(envIn = {}, opts = {}) {
   function nearestItem(h) { let b = null, bd = 54; for (const it of W.items) { const d = hyp(it.x - h.x, it.y - h.y); if (d < bd) { bd = d; b = it; } } return b; }
   function pickup(h) {
     const it = nearestItem(h); if (!it) return;
-    if (it.k === 'w') { const Wd = WP[it.w.type], req = TIER_REQ[it.w.tier]; if (h.skills[Wd.skill] < req) { log(h, `You need ${SKN[Wd.skill]} ${req} to wield the ${wname(it.w)}.`, '#e09a9a'); return; } W.items.push({ id: nextId++, k: 'w', w: h.weapon, x: h.x + rnd(-12, 12), y: h.y + rnd(-12, 12) }); h.weapon = it.w; log(h, `You wield the ${wname(it.w)}.`, TIER_C[it.w.tier]); }
+    if (it.k === 'w') { const Wd = WP[it.w.type], req = TIER_REQ[it.w.tier]; if (h.skills[Wd.skill] < req) { log(h, `You need ${SKN[Wd.skill]} ${req} to wield the ${wname(it.w)}.`, '#e09a9a'); return; } W.items.push({ id: nextId++, k: 'w', w: h.weapon, x: h.x + rnd(-12, 12), y: h.y + rnd(-12, 12) }); h.weapon = it.w; applyGear(h); log(h, `You wield the ${wname(it.w)}.` + (it.w.mg ? ' ' + describeMagic(it.w.mg, 'w').join(', ') + '.' : ''), it.w.mg ? RAR_C[it.w.mg.r] : TIER_C[it.w.tier]); }
     else if (it.k === 'potH') { h.potH++; log(h, 'You pick up a health potion.'); }
     else if (it.k === 'potM') { h.potM++; log(h, 'You pick up a mana potion.'); }
-    else { if (it.v > h.armorMax) { h.armorMax = it.v; h.armor = it.v; log(h, `You strap on armor that lasts ${it.v} hits.`, '#d0d0d0'); } else { h.armor = Math.min(h.armorMax, h.armor + 3); log(h, 'You patch your armor with the scraps.', '#d0d0d0'); } }
+    else {
+      // Magic armor is always put on (your old armor drops, so you can swap back). Plain armor replaces
+      // plain armor that's weaker; otherwise it patches what you wear, magic included.
+      if (it.mg || (!h.amg && it.v > h.armorMax)) {
+        if (h.amg) W.items.push({ id: nextId++, k: 'armor', v: h.armorMax, mg: h.amg, x: h.x + rnd(-12, 12), y: h.y + rnd(-12, 12) });
+        h.armorMax = it.v; h.armor = it.v; h.amg = it.mg || null; applyGear(h);
+        log(h, `You strap on ${armorName(it.v, it.mg).replace(/^(\w)/, c => /[AEIOU]/.test(c) ? 'an ' + c.toLowerCase() : 'a ' + c.toLowerCase())}.` + (it.mg ? ' ' + describeMagic(it.mg, 'a').join(', ') + '.' : ''), it.mg ? RAR_C[it.mg.r] : '#d0d0d0');
+      } else { h.armor = Math.min(h.armorMax, h.armor + 3); log(h, 'You patch your armor with the scraps.', '#d0d0d0'); }
+    }
     W.items.splice(W.items.indexOf(it), 1); sfx('pickup', h);
   }
   function offerBoons(h) {
@@ -282,10 +346,12 @@ export function createSim(envIn = {}, opts = {}) {
     h.seenT -= dt; if (h.seenT <= 0) { h.seenT = 4; if (W.mobs.some(m => inCone(h, m))) gainSkill(h, 'sight', null, .3); }
   }
   function humanTick(h, dt) {
-    if (h.dead) return; h.cd -= dt; h.spCd -= dt; h.rCd -= dt; h.potCd -= dt; h.swing = Math.max(0, h.swing - dt * 6);
+    if (h.dead) return; statusTick(h, dt); if (h.dead) return; h.cd -= dt; h.spCd -= dt; h.rCd -= dt; h.potCd -= dt; h.swing = Math.max(0, h.swing - dt * 6);
     const s = h.stats, b = h.buffs, rm = b.regenT > 0 ? 4 : 1, mm = b.manaT > 0 ? 3 : 1; b.regenT -= dt; b.manaT -= dt;
     h.hp = Math.min(h.maxHp, h.hp + (.25 + s.str * .007 + s.int * .004 + h.skills.healing * .012) * rm * dt);
     h.mana = Math.min(h.maxMana, h.mana + (1.4 + s.int * .05 + s.luck * .02) * mm * dt);
+    if ((h.armor > 0) !== h.armOn) applyGear(h); // armor broke or was mended
+    if (h.gear.reg === 'hp') h.hp = Math.min(h.maxHp, h.hp + h.gear.rv * dt); else if (h.gear.reg === 'mp') h.mana = Math.min(h.maxMana, h.mana + h.gear.rv * dt);
     if (!h.sprinting && !h.blocking) h.stam = Math.min(h.maxStam, h.stam + (10 + s.dex * .15) * dt); h.stam = Math.max(0, h.stam);
     if (h.isPlayer) { h.regT += dt; if (h.regT > 6) { h.regT = 0; if (h.hp < h.maxHp * .95) gainSkill(h, 'healing', null, .5); } }
     if (h.blades > 0) { h.blades -= dt; h.bladeA += dt * 6; h.bladeT -= dt; if (h.bladeT <= 0) { h.bladeT = .2; const bp = bestPow(h); for (let k = 0; k < 6; k++) { const a = h.bladeA + k * TAU / 6, bx = h.x + Math.cos(a) * 72, by = h.y + Math.sin(a) * 72; for (const t of targets(h)) if (hyp(t.x - bx, t.y - by) < t.rad + 16) dealDamage(t, 10 * bp, h, { dirA: a }); } } }
@@ -315,6 +381,7 @@ export function createSim(envIn = {}, opts = {}) {
   }
   function mobTick(m, dt) {
     m.act = W.humans.some(h => !h.dead && hyp(m.x - h.x, m.y - h.y) < (h.isPlayer ? 1300 : 700)); if (!m.act) return;
+    statusTick(m, dt); if (m.dead) return;
     m.cd -= dt; m.walk += dt; if (m.stun > 0) { m.stun -= dt; return; }
     let t = null, bd = m.aggro; for (const h of W.humans) { if (h.dead) continue; const d = hyp(h.x - m.x, h.y - m.y); if (d < bd || (h === m.aggroBy && d < 900)) { bd = d; t = h; } }
     if (m.wind > 0) {
@@ -322,7 +389,7 @@ export function createSim(envIn = {}, opts = {}) {
       if (m.wind <= 0) { const tg = m.tgt; if (tg && !tg.dead && hyp(tg.x - m.x, tg.y - m.y) < m.rad + tg.rad + 30) { if (tg.z > 12) floatText(tg, 'jumped!', '#9fd8ff', 16); else if (Math.random() < dodge(tg, false)) floatText(tg, 'dodge', '#9fd8ff', 16); else dealDamage(tg, m.dmg * rnd(.8, 1.2), m, { dirA: Math.atan2(tg.y - m.y, tg.x - m.x) }); } }
       return;
     }
-    let vx = 0, vy = 0, sp = m.spd;
+    let vx = 0, vy = 0, sp = m.spd * (m.chill > 0 ? 1 - ELEM_TUNING.chillSlow : 1);
     if (t) {
       const d = bd, ux = (t.x - m.x) / d, uy = (t.y - m.y) / d; m.dx = ux; m.dy = uy;
       if (m.ranged) {
@@ -368,7 +435,7 @@ export function createSim(envIn = {}, opts = {}) {
   }
 
   start();
-  return { W, update, addPlayer, removePlayer, act, wipe, recalc, pvpOK, nearestItem };
+  return { W, update, addPlayer, removePlayer, act, wipe, recalc, pvpOK, nearestItem, baseOf, applyGear };
 }
 
 // Clamp a client-built character to the creation rules (100 points, max 50 each).
