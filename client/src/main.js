@@ -17,7 +17,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const SERVER_URL=import.meta.env.VITE_SERVER_URL||`${location.protocol==='https:'?'https':'http'}://${location.hostname||'localhost'}:2567`;
 const HAS_SERVER=ONLINE_ENABLED&&!!import.meta.env.VITE_SERVER_URL||ONLINE_ENABLED&&['localhost','127.0.0.1'].includes(location.hostname);
-const settings=Object.assign({gore:1,music:true,sfx:true,shake:true,fast:false,view:'top',diff:1,aimAssist:true,rumble:true,stickAim:'move',mode:HAS_SERVER?'online':'solo'},store.get('db.settings',{}));
+const settings=Object.assign({gore:1,music:true,sfx:true,shake:true,fast:false,view:'top',diff:1,aimAssist:true,rumble:true,stickAim:'move',moveMode:'mouse',mode:HAS_SERVER?'online':'solo'},store.get('db.settings',{}));
 if(!settings.v3){settings.view='top';settings.v3=1;store.set('db.settings',settings)}
 // A build with no game server (the Claude artifact, or a plain file) can only play Solo.
 if(!HAS_SERVER)settings.mode='solo';
@@ -337,6 +337,8 @@ function weaponIcon(type,tier,cx,cy,s){const c=TIER_C[tier];ctx.lineCap='round';
  else{ctx.strokeStyle='#8a6a40';ctx.moveTo(cx-s*.32,cy+s*.38);ctx.lineTo(cx+s*.2,cy-s*.22);ctx.stroke();ctx.beginPath();ctx.arc(cx+s*.25,cy-s*.27,s*.12,0,TAU);ctx.fill()}}
 function fmtT(s){s=Math.max(0,Math.floor(s));return`${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`}
 function drawHUD(P){const pad=16,r=clamp(Math.min(W,H)*.075,40,60),z=zoneOf(P),safe=z===0;
+ // where a mouse move is heading
+ if(G.moveTo&&!P.dead){const [mx,my]=project(G.moveTo.x,G.moveTo.y),t=performance.now()/1000;ctx.strokeStyle=G.moveTo.held?'rgba(232,137,42,.55)':'rgba(232,137,42,.85)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(mx,my,9+Math.sin(t*8)*1.5,4.5+Math.sin(t*8)*.75,0,0,TAU);ctx.stroke()}
  // controller aim reticle (the mouse pointer does this job otherwise)
  if(G.reticle&&!P.dead){const R=G.reticle,d=R.t?0:Math.min(WP[P.weapon.type].range,170),[sx,sy]=R.t?project(R.t.x,R.t.y):project(P.x+Math.cos(R.a)*d,P.y+Math.sin(R.a)*d),c=R.t?'#ffb347':'rgba(232,220,196,.75)',rr=R.t?11:7;
   ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy-(R.t?10:0),rr,0,TAU);ctx.stroke();for(let i=0;i<4;i++){const q=i*Math.PI/2+Math.PI/4;ctx.beginPath();ctx.moveTo(sx+Math.cos(q)*(rr+2),sy-(R.t?10:0)+Math.sin(q)*(rr+2));ctx.lineTo(sx+Math.cos(q)*(rr+6),sy-(R.t?10:0)+Math.sin(q)*(rr+6));ctx.stroke()}}
@@ -364,7 +366,7 @@ function drawHUD(P){const pad=16,r=clamp(Math.min(W,H)*.075,40,60),z=zoneOf(P),s
  const KL=a=>IN.label(a,IN.device,true);const slots=[{k:KL('attack'),draw:(cx,cy)=>weaponIcon(w.type,w.tier,cx,cy,S*.8),cd:P.cd/Wd.cd},{k:KL('special'),lab:Wd.sp,draw:(cx,cy)=>{weaponIcon(w.type,w.tier,cx,cy,S*.55);ctx.strokeStyle=TIER_C[w.tier];ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,S*.36,0,TAU);ctx.stroke()},cd:P.spCd/Math.max(3,7-w.tier),cdt:P.spCd},{k:KL('ability'),lab:P.rAb?RAB[P.rAb.id].name:'',draw:(cx,cy)=>{if(P.rAb){ctx.fillStyle=RAB[P.rAb.id].c;ctx.beginPath();ctx.moveTo(cx,cy-S*.3);ctx.lineTo(cx+S*.26,cy);ctx.lineTo(cx,cy+S*.3);ctx.lineTo(cx-S*.26,cy);ctx.fill();text(String(P.rAb.n),cx+S*.42,cy+S*.42,17,'#fff','right')}else text('empty',cx,cy+5,15,'#5a4e44','center')},cd:P.rAb?P.rCd/2.5:0},{k:KL('potH'),draw:(cx,cy)=>{potIcon(cx,cy,S,'#e0313f');text(String(P.potH),cx+S*.42,cy+S*.42,18,'#fff','right')}},{k:KL('potM'),draw:(cx,cy)=>{potIcon(cx,cy,S,'#3f7dff');text(String(P.potM),cx+S*.42,cy+S*.42,18,'#fff','right')}}];
  slots.forEach((s,i)=>{const x=x0+i*(S+gap),cx=x+S/2,cy=y0+S/2;ctx.fillStyle='rgba(14,9,10,.9)';ctx.fillRect(x,y0,S,S);ctx.strokeStyle='#5a3a2a';ctx.lineWidth=2;ctx.strokeRect(x,y0,S,S);s.draw(cx,cy);if(s.cd>0){ctx.fillStyle='rgba(0,0,0,.65)';ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,S*.7,-Math.PI/2,-Math.PI/2+TAU*clamp(s.cd,0,1));ctx.closePath();ctx.save();ctx.beginPath();ctx.rect(x,y0,S,S);ctx.clip();ctx.fillStyle='rgba(0,0,0,.65)';ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,S*.75,-Math.PI/2,-Math.PI/2+TAU*clamp(s.cd,0,1));ctx.closePath();ctx.fill();ctx.restore();if(s.cdt>0)text(s.cdt.toFixed(1),cx,cy+6,20,'#fff','center')}text(s.k,x+4,y0+15,16,'#ffd9a8')});
  text(`${wname(w)} · ${TIER_N[w.tier]} · ${SKN[Wd.skill]} ${P.skills[Wd.skill].toFixed(1)} · hit ${Math.round(hitChance(P,w)*100)}%`,W/2,y0-10,19,TIER_C[w.tier],'center');
- if(G.helpT>0){ctx.globalAlpha=Math.min(1,G.helpT/3);text(IN.device==='pad'?`Left stick move · right stick aim · ${KL('attack')} attack · ${KL('block')} block · ${KL('special')} special · ${KL('jump')} jump · ${KL('slide')} slide · ${KL('pickup')} pick up`:`${['up','left','down','right'].map(a=>IN.label(a,'kb')).join('')} move · ${KL('attack')} attack · ${KL('block')} block · ${KL('special')} special · ${KL('jump')} jump · ${KL('slide')} slide · ${KL('pickup')} pick up`,W/2,y0-34,19,'#c9b8a0','center');ctx.globalAlpha=1}}
+ if(G.helpT>0){ctx.globalAlpha=Math.min(1,G.helpT/3);text(IN.device==='pad'?`Left stick move · right stick aim · ${KL('attack')} attack · ${KL('block')} block · ${KL('special')} special · ${KL('jump')} jump · ${KL('slide')} slide · ${KL('pickup')} pick up`:`${(settings.moveMode==='mouse'?`${IN.label('move','kb')} move`:`${['up','left','down','right'].map(a=>IN.label(a,'kb')).join('')} move`)} · ${KL('attack')} attack · ${KL('block')} block · ${KL('special')} special · ${KL('jump')} jump · ${KL('slide')} slide · ${KL('pickup')} pick up`,W/2,y0-34,19,'#c9b8a0','center');ctx.globalAlpha=1}}
 function potIcon(cx,cy,S,c){ctx.fillStyle='#bbb';ctx.fillRect(cx-S*.06,cy-S*.32,S*.12,S*.14);ctx.fillStyle=c;ctx.beginPath();ctx.arc(cx,cy+S*.04,S*.22,0,TAU);ctx.fill();ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(cx-S*.07,cy-S*.03,S*.06,0,TAU);ctx.fill()}
 function drawMap(){const P=G.player,s=Math.min(W,H)*.42/RAD[6],cx=W/2,cy=H/2;ctx.fillStyle='rgba(4,2,5,.88)';ctx.fillRect(0,0,W,H);
  for(let i=5;i>=0;i--){ctx.fillStyle=ZFLOOR[i][3];ctx.beginPath();ctx.arc(cx,cy,RAD[i+1]*s,0,TAU);ctx.fill()}
@@ -409,9 +411,23 @@ function saveProf(){if(!prof||prof.guest)return;const all=store.get('db.profiles
 const IN=createInput({load:()=>store.get('db.binds',null),save:v=>store.set('db.binds',v),hooks:{
  onKeyDown,onPress:press,onStart:padStart,onBack:padBack,onTextField:openOsk,onDevice,onPadChange:()=>{if(!$('#controls').hidden)renderControls()},
  navRoot:()=>{for(const id of['#osk','#controls','#hofScr','#menu','#pick','#dead','#build','#title'])if(!$(id).hidden)return $(id);return null},
- playing:()=>state==='play'&&!!G&&!uiBlocking(),canvasTarget:t=>t===cv}});
+ playing:()=>state==='play'&&!!G&&!uiBlocking(),canvasTarget:t=>t===cv,moveMode:()=>settings.moveMode}});
 const uiBlocking=()=>!$('#menu').hidden||!$('#pick').hidden||!$('#dead').hidden||!$('#controls').hidden;
-function moveDir(){const R=IN.held,L=IN.stickL();let dx=(R('right')?1:0)-(R('left')?1:0),dy=(R('down')?1:0)-(R('up')?1:0);if(L){dx=L.x;dy=L.y}return dx||dy?screenToWorldDir(dx,dy):null}
+function moveDir(){const R=IN.held,L=IN.stickL();
+ if(L){G.moveTo=null;return screenToWorldDir(L.x,L.y)}
+ if(settings.moveMode==='mouse')return mouseMove();
+ const dx=(R('right')?1:0)-(R('left')?1:0),dy=(R('down')?1:0)-(R('up')?1:0);return dx||dy?screenToWorldDir(dx,dy):null}
+// Moving with the mouse: hold the move button (right-click) to walk toward the pointer. A quick click
+// walks to that spot and stops there, or when something blocks the way.
+function mouseMove(){const P=G.player,now=performance.now();
+ if(P.dead||uiBlocking()){G.moveTo=null;return null}
+ if(IN.held('move')){const [x,y]=unproject(IN.mouse.x,IN.mouse.y);if(!G.moveTo)G.moveCheck={x:P.x,y:P.y,t:now};G.moveTo={x,y,held:true}}
+ else if(G.moveTo)G.moveTo.held=false;
+ const m=G.moveTo;if(!m)return null;
+ const dx=m.x-P.x,dy=m.y-P.y,d=hyp(dx,dy);
+ if(d<(m.held?6:10)){if(!m.held)G.moveTo=null;return null}
+ if(now-G.moveCheck.t>400){if(!m.held&&hyp(P.x-G.moveCheck.x,P.y-G.moveCheck.y)<6){G.moveTo=null;return null}G.moveCheck={x:P.x,y:P.y,t:now}}
+ return [dx/d,dy/d]}
 // Twin-stick aim with a light pull toward the nearest enemy in the stick's direction.
 function padAim(P,mv){const Wd=WP[P.weapon.type],R=IN.stickR();let base;
  if(R){const [wx,wy]=screenToWorldDir(R.x,R.y);base=G.padA=Math.atan2(wy,wx)}
@@ -654,7 +670,7 @@ function padBack(root){if(root.id==='osk')closeOsk();else if(root.id==='controls
 function onDevice(d){document.body.classList.toggle('pad',d==='pad');syncPrompts();if(G&&!$('#sheet').hidden)renderSheet();if(G&&!$('#board').hidden)renderBoard()}
 // Button names shown in menus follow whichever device was used last.
 function helpText(dev){const L=a=>IN.label(a,dev),or=a=>IN.labels(a,dev).join(' or ');
- const mv=dev==='pad'?'Left stick move · right stick aim':(()=>{const k=['up','left','down','right'].map(a=>IN.label(a,'kb'));return(k.every(x=>x.length===1)?k.join(''):k.join(' '))+' move · mouse aim'})();
+ const mv=dev==='pad'?'Left stick move · right stick aim':settings.moveMode==='mouse'?`Hold ${IN.label('move','kb').toLowerCase()} to move · mouse aims`:(()=>{const k=['up','left','down','right'].map(a=>IN.label(a,'kb'));return(k.every(x=>x.length===1)?k.join(''):k.join(' '))+' move · mouse aim'})();
  return`${mv} · ${L('attack')} attack · ${L('block')} block (tap just before a hit to parry) · ${L('special')} special · ${L('ability')} bonus ability · ${L('jump')} jump (dodges melee) · ${or('slide')} slide (dodges projectiles) · ${L('sprint')} sprint · ${L('pickup')} pick up or swap · ${L('potH')} health potion · ${L('potM')} mana potion · ${L('view')} switch view · ${L('sheet')} character · ${L('board')} leaderboard · ${L('map')} map · ${dev==='pad'?IN.padButtonName(9):'Esc'} menu`}
 function syncPrompts(){const pad=IN.device==='pad';$('#helpText').textContent=helpText(IN.device);
  $('#inputNote').textContent=pad?`Controller: ${IN.padName||'connected'}. D-pad or left stick to move, ${IN.padButtonName(0)} to choose, ${IN.padButtonName(1)} to go back.`:'Keyboard and mouse, or a controller (press any button on it).'}
@@ -665,7 +681,8 @@ function closeControls(){IN.cancelRebind();ctlWait=null;$('#controls').hidden=tr
 function renderControls(){const pad=ctlDev==='pad';
  document.querySelectorAll('#ctlTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dev===ctlDev));
  $('#ctlNote').textContent=pad?(IN.padName?`${IN.padName}. Left stick moves and right stick aims. ${IN.padButtonName(9)} pauses. In menus: D-pad or left stick to move, ${IN.padButtonName(0)} to choose, ${IN.padButtonName(1)} to go back, ${IN.padButtonName(4)} and ${IN.padButtonName(5)} switch tabs.`:'No controller found. Connect one and press any button on it.'):'The mouse aims. Esc opens the menu. 1, 2 and 3 pick a boon.';
- $('#ctlList').innerHTML=IN.ACTIONS.filter(a=>!(pad&&a.kbOnly)).map(a=>`<div class="bind"><span>${esc(a.name)}</span><button data-bind="${a.id}"${ctlWait===a.id?' class="wait"':''}>${ctlWait===a.id?(pad?'Press a button…':'Press a key or mouse button…'):esc(IN.labels(a.id,ctlDev).join(' or ')||'—')}</button></div>`).join('');
+ $('#kbOpts').hidden=pad;document.querySelectorAll('#moveSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===settings.moveMode));
+ $('#ctlList').innerHTML=IN.ACTIONS.filter(a=>!(pad&&a.kbOnly)&&!(a.mode&&a.mode!==settings.moveMode)).map(a=>`<div class="bind"><span>${esc(a.name)}</span><button data-bind="${a.id}"${ctlWait===a.id?' class="wait"':''}>${ctlWait===a.id?(pad?'Press a button…':'Press a key or mouse button…'):esc(IN.labels(a.id,ctlDev).join(' or ')||'—')}</button></div>`).join('');
  $('#padOpts').hidden=!pad;$('#optAssist').checked=settings.aimAssist;$('#optRumble').checked=settings.rumble;
  document.querySelectorAll('#aimSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===settings.stickAim))}
 $('#ctlTabs').addEventListener('click',e=>{const b=e.target.closest('[data-dev]');if(!b)return;IN.cancelRebind();ctlWait=null;ctlDev=b.dataset.dev;$('#ctlMsg').textContent='';renderControls()});
@@ -674,6 +691,7 @@ $('#ctlList').addEventListener('click',e=>{const b=e.target.closest('[data-bind]
  IN.rebind(ctlDev,id,sw=>{ctlWait=null;const name=n=>IN.ACTIONS.find(a=>a.id===n).name;$('#ctlMsg').textContent=sw?`${name(id)} swapped with ${name(sw)}.`:'';renderControls();syncPrompts();$(`[data-bind="${id}"]`)?.focus()})});
 $('#ctlReset').onclick=()=>{IN.cancelRebind();ctlWait=null;IN.reset(ctlDev);$('#ctlMsg').textContent=`${ctlDev==='pad'?'Controller':'Keyboard and mouse'} controls reset.`;renderControls();syncPrompts()};
 $('#ctlDone').onclick=closeControls;
+$('#moveSeg').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;IN.cancelRebind();ctlWait=null;settings.moveMode=b.dataset.m;saveSettings();if(G)G.moveTo=null;$('#ctlMsg').textContent=settings.moveMode==='mouse'?'Hold right-click to walk toward the pointer. Block moves to Shift.':'WASD moves. Right-click blocks.';renderControls();syncPrompts()});
 $('#optAssist').addEventListener('change',e=>{settings.aimAssist=e.target.checked;saveSettings()});
 $('#optRumble').addEventListener('change',e=>{settings.rumble=e.target.checked;saveSettings();if(settings.rumble)IN.rumble(.5,.5,150)});
 $('#aimSeg').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;settings.stickAim=b.dataset.a;saveSettings();renderControls()});
