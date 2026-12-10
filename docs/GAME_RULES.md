@@ -339,17 +339,19 @@ base damage × (0.4 + skill/100) × (1 + 0.15 × weapon level) × (1 + 0.2 × Mi
 
 Keyboard and mouse, or a controller (Xbox, PlayStation, Switch Pro, Steam Deck and other standard controllers). Every action can be rebound under **Controls** on the title screen or in the Esc menu. Bindings are saved in the player's browser. Esc (or the controller's Menu button) and 1–3 for boons are fixed.
 
+Moving with the mouse is the default for now (for testing). Switch to WASD under **Controls → Move with**; each way of moving keeps its own key bindings.
+
 | Action | Keyboard and mouse | Controller |
 |---|---|---|
-| Move | WASD | Left stick |
+| Move | Hold right-click: walk toward the pointer (a quick click walks to that spot). Optional: WASD. | Left stick |
 | Aim | Mouse | Right stick |
 | Attack (hold to keep attacking) | Left click | RT / R2 |
-| Block (hold). Tap just before a hit lands to parry. | Right click | LT / L2 |
+| Block (hold). Tap just before a hit lands to parry. | Shift (right-click when moving with WASD) | LT / L2 |
 | Weapon special | E | Y / △ |
 | Temporary ability from a boon | R | RB / R1 |
 | Jump | Space | A / ✕ |
-| Slide | C or X | B / ○ |
-| Sprint | Shift | Press left stick (L3) |
+| Slide | C (C or X when moving with WASD) | B / ○ |
+| Sprint | X (Shift when moving with WASD) | Press left stick (L3) |
 | Pick up or swap | G | X / □ |
 | Health potion | Q | LB / L1 |
 | Mana potion | F | D-pad up |

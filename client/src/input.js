@@ -2,10 +2,11 @@
 // Players can rebind every action (saved in their own browser). Menus can be driven with a controller.
 
 export const ACTIONS = [
-  { id: 'up', name: 'Move up', hold: 1, kbOnly: 1 },
-  { id: 'down', name: 'Move down', hold: 1, kbOnly: 1 },
-  { id: 'left', name: 'Move left', hold: 1, kbOnly: 1 },
-  { id: 'right', name: 'Move right', hold: 1, kbOnly: 1 },
+  { id: 'move', name: 'Move toward the pointer', hold: 1, kbOnly: 1, mode: 'mouse' },
+  { id: 'up', name: 'Move up', hold: 1, kbOnly: 1, mode: 'keys' },
+  { id: 'down', name: 'Move down', hold: 1, kbOnly: 1, mode: 'keys' },
+  { id: 'left', name: 'Move left', hold: 1, kbOnly: 1, mode: 'keys' },
+  { id: 'right', name: 'Move right', hold: 1, kbOnly: 1, mode: 'keys' },
   { id: 'attack', name: 'Attack', hold: 1 },
   { id: 'block', name: 'Block (tap to parry)', hold: 1 },
   { id: 'sprint', name: 'Sprint', hold: 1 },
@@ -28,6 +29,12 @@ const KB_DEFAULT = {
   special: ['KeyE'], ability: ['KeyR'], jump: ['Space'], slide: ['KeyC', 'KeyX'], pickup: ['KeyG'], potH: ['KeyQ'], potM: ['KeyF'],
   sheet: ['KeyI'], board: ['Tab'], map: ['KeyM'], view: ['KeyV'],
 };
+// Default when moving with the mouse: hold right-click to walk toward the pointer, so block moves to Shift.
+const KBM_DEFAULT = {
+  move: ['Mouse2'], attack: ['Mouse0'], block: ['ShiftLeft', 'ShiftRight'], sprint: ['KeyX'],
+  special: ['KeyE'], ability: ['KeyR'], jump: ['Space'], slide: ['KeyC'], pickup: ['KeyG'], potH: ['KeyQ'], potM: ['KeyF'],
+  sheet: ['KeyI'], board: ['Tab'], map: ['KeyM'], view: ['KeyV'],
+};
 // Standard gamepad layout: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 View, 9 Menu, 10 L3, 11 R3, 12–15 D-pad up/down/left/right.
 const PAD_DEFAULT = {
   attack: [7], block: [6], sprint: [10], special: [3], ability: [5], jump: [0], slide: [1], pickup: [2], potH: [4], potM: [12],
@@ -42,7 +49,7 @@ const PAD_NAMES = {
 };
 const KEY_NAMES = {
   Mouse0: 'Click', Mouse1: 'Middle click', Mouse2: 'Right-click', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5',
-  Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Alt', AltRight: 'Right Alt',
+  Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Alt', AltRight: 'Right Alt',
   MetaLeft: 'Win', MetaRight: 'Right Win', Tab: 'Tab', Enter: 'Enter', Backspace: 'Backspace', CapsLock: 'Caps Lock',
   ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']',
   Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Delete: 'Delete', Insert: 'Insert', Home: 'Home', End: 'End',
@@ -63,8 +70,10 @@ const NAV_SEL = 'button:not([disabled]), input:not([disabled]):not([type=hidden]
 
 export function createInput({ load, save, hooks }) {
   const stored = load() || {};
-  const binds = { kb: { ...KB_DEFAULT, ...(stored.kb || {}) }, pad: { ...PAD_DEFAULT, ...(stored.pad || {}) } };
-  const persist = () => save({ kb: binds.kb, pad: binds.pad });
+  // Keyboard bindings come in two sets, for moving with the mouse (kbm) or with keys (kb).
+  const binds = { kb: { ...KB_DEFAULT, ...(stored.kb || {}) }, kbm: { ...KBM_DEFAULT, ...(stored.kbm || {}) }, pad: { ...PAD_DEFAULT, ...(stored.pad || {}) } };
+  const persist = () => save({ kb: binds.kb, kbm: binds.kbm, pad: binds.pad });
+  const B = dev => dev === 'pad' ? binds.pad : hooks.moveMode() === 'mouse' ? binds.kbm : binds.kb;
 
   const down = new Set();          // keyboard codes and Mouse<n> currently held
   const mouse = { x: 0, y: 0 };
@@ -112,7 +121,7 @@ export function createInput({ load, save, hooks }) {
   addEventListener('mouseup', e => down.delete('Mouse' + e.button));
   addEventListener('contextmenu', e => { if (capture || hooks.canvasTarget(e.target)) e.preventDefault(); }, true);
 
-  function actionsFor(dev, code) { const out = []; for (const a in binds[dev]) if (binds[dev][a].includes(code)) out.push(a); return out; }
+  function actionsFor(dev, code) { const out = []; const b = B(dev); for (const a in b) if (b[a].includes(code)) out.push(a); return out; }
 
   // ----- controller -----
   addEventListener('gamepadconnected', e => { hooks.onPadChange?.(); });
@@ -206,7 +215,7 @@ export function createInput({ load, save, hooks }) {
     get padName() { const p = getPad(); return p ? p.id.replace(/\s*\(.*?Vendor.*\)\s*/i, '').trim() : ''; },
     poll,
     held(a) {
-      if ((binds.kb[a] || []).some(c => down.has(c))) return true;
+      if ((B('kb')[a] || []).some(c => down.has(c))) return true;
       return !!pad && (binds.pad[a] || []).some(i => pressed(pad, i));
     },
     stickL: () => { const s = stick(pad, 0); return s.m > DEAD ? s : null; },
@@ -215,11 +224,11 @@ export function createInput({ load, save, hooks }) {
     // Display name of what an action is bound to, for the device in use (or a given one).
     label(a, dev = device, short = false) {
       if (dev === 'pad') { const i = (binds.pad[a] || [])[0]; const n = i == null ? '—' : PAD_NAMES[style][i] || 'Button ' + i; return short ? n.replace('D-pad ', 'D') : n; }
-      const c = (binds.kb[a] || [])[0]; return c ? keyName(c) : '—';
+      const c = (B('kb')[a] || [])[0]; return c ? keyName(c) : '—';
     },
     labels(a, dev) {
       if (dev === 'pad') return (binds.pad[a] || []).map(i => PAD_NAMES[style][i] || 'Button ' + i);
-      return [...new Set((binds.kb[a] || []).map(keyName))];
+      return [...new Set((B('kb')[a] || []).map(keyName))];
     },
     padButtonName: i => PAD_NAMES[style][i],
     // Wait for the next key, mouse button or controller button and bind it. Returns what it swapped with, if anything.
@@ -227,18 +236,19 @@ export function createInput({ load, save, hooks }) {
       capture = { dev, cb: code => {
         if (code == null) { done(null); return; }
         let swapped = null;
-        for (const o in binds[dev]) if (o !== a && binds[dev][o].includes(code)) {
-          const old = binds[dev][a] || [];
-          binds[dev][o] = binds[dev][o].filter(c => c !== code);
-          if (!binds[dev][o].length && old.length) binds[dev][o] = [old[0]];
+        const b = B(dev);
+        for (const o in b) if (o !== a && b[o].includes(code)) {
+          const old = b[a] || [];
+          b[o] = b[o].filter(c => c !== code);
+          if (!b[o].length && old.length) b[o] = [old[0]];
           swapped = o;
         }
-        binds[dev][a] = [code]; persist(); done(swapped);
+        b[a] = [code]; persist(); done(swapped);
       } };
     },
     cancelRebind() { capture = null; },
     get rebinding() { return !!capture; },
-    reset(dev) { Object.keys(binds[dev]).forEach(k => delete binds[dev][k]); Object.assign(binds[dev], dev === 'kb' ? KB_DEFAULT : PAD_DEFAULT); persist(); },
+    reset(dev) { const b = B(dev); Object.keys(b).forEach(k => delete b[k]); Object.assign(b, dev === 'pad' ? PAD_DEFAULT : b === binds.kbm ? KBM_DEFAULT : KB_DEFAULT); persist(); },
     rumble(strong, weak, ms) {
       const p = getPad(); const v = p?.vibrationActuator;
       if (!v || device !== 'pad') return;
