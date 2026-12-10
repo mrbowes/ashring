@@ -266,8 +266,53 @@ base damage × (0.4 + skill/100) × (1 + 0.15 × weapon level) × (1 + 0.2 × Mi
 | Grandmaster (100 ring) | 4% | 25% |
 
 - **G** picks up potions and armor, or swaps your weapon for the one on the ground.
-- Better armor replaces yours. Worse armor repairs 3 hits.
+- Magic armor is always put on, and your old armor drops so you can swap back. Plain armor replaces weaker plain armor; otherwise it repairs 3 hits of what you wear (magic included).
+- Weapon base tiers are told apart by their metal (dull iron to bright steel). Blue, purple and gold mean magic (below).
 - **Potions:** Q drinks health for 30 + 0.7 × Healing. F drinks mana for 30 + 0.3 × Int. They share a 0.8 s cooldown.
+
+## 11b. Magic weapons and armor
+
+Any weapon or armor that drops can be magic. Magic gear is rarer the further out you go, and **never drops in the 50 ring**. Magic properties are rolled at random when the item drops. Rings are counted from the centre: ring 1 is the 50 ring (the safe zone), ring 2 the 60 ring, and so on.
+
+| Rarity | Outline | Share of weapon and armor drops | First ring |
+|---|---|---|---|
+| Magic | Blue | 20% | 60 (ring 2) |
+| Rare | Purple | 10% | 70 (ring 3) |
+| Legendary | Gold | 5% | 80 (ring 4) |
+
+Closer in than a rarity's first ring, a roll for it gives an ordinary item. Minibosses roll three times and keep the best.
+
+**Weapons**
+
+| | Magic (blue) | Rare (purple) | Legendary (gold) |
+|---|---|---|---|
+| Power (damage) | +5–12% | +5–12% | +20–35% |
+| Speed (swing, cast, draw) | +5–10% | +5–10% | +15–25% |
+| Stat bonus | +2–8 to 1–2 stats | | +1–20 to one stat |
+| Skill bonus | | | +1–20 to one skill |
+| Element | | Fire, Ice or Poison | Fire, Ice or Poison |
+
+**Elements** go off on 30% of hits (Rare) or 45% (Legendary), including arrows, bolts and specials:
+- A burst around the target for 50% of the hit's damage (Legendary 80%), radius 55 (Legendary 75). Others caught in it take 70% of that.
+- **Fire:** then burns for 3 s at 22% of the hit's damage a second (Legendary 35%).
+- **Poison:** then poisons for 5 s at 16% a second (Legendary 26%). Slower than fire, more in total.
+- **Ice:** then slows by 40% for 2–3 s.
+- Burning and poison **don't stack**: a new one replaces the old only if it's stronger, and restarts the clock either way. Kills by burning or poison count for whoever set them.
+
+**Armor**
+
+| | Magic (blue) | Rare (purple) | Legendary (gold) |
+|---|---|---|---|
+| Defense (less damage per hit while it holds) | 3–6% | 5–9% | 12–20% |
+| Walk speed | +3–6% | +4–8% | +10–16% |
+| Stat bonus | +2–8 to 1–2 stats | | |
+| Regeneration | | Health +0.6–1 a second, or mana +1–2 a second | Health +2–3.5 a second, or mana +3–5 a second |
+
+- Magic armor works **only while it holds**. When its hits run out it shatters and its magic stops; mending it (boons, killing a miniboss or player, patching with armor scraps) brings the magic back.
+- Bonuses to stats and skills apply while the item is worn. They can take a value past 100. They're never saved to your profile, and skill gains and ring caps count your skill without them.
+- Names: *Rare Broadsword of Flame*, *Legendary Armor of Mending* (health) or *of Insight* (mana). The character sheet (I) lists everything your gear does, and walking up to an item shows its properties.
+- **What you see:** magic loot has its outline and a pillar of coloured light. A character wearing armor shows it (plain steel, or tinted with a blue, purple or gold outline for magic), so you can tell what someone's wearing. Magic weapons carry their outline, and elemental ones glow fire orange, ice blue or poison green. Burning, poisoned and chilled characters are washed in that colour, with flames, bubbles or frost.
+- Dying drops your weapon and, if it's magic, your armor.
 
 ## 12. Boons (roguelite upgrades)
 

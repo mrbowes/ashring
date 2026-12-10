@@ -114,11 +114,22 @@ Add slices in Aseprite with the Slice tool, then set a **pivot** in Slice Proper
 | `hand` | Characters | Where the weapon is held. Move it per frame to make attacks swing. Default: chest height, in front. |
 | `grip` | Weapons | The point of the weapon that sits in the hand. Default: left edge, centre. |
 
-## Armor layer
+## Armor layers
 
-Characters and armored monsters can have armor drawn separately. Put it on a layer named **Armor** in the same file. `npm run art` exports it as `<name>.armor.png`, which is drawn on top of the body only **while armor lasts**. When the player's armor pips run out, or a monster's armor is broken, it disappears.
+Characters and armored monsters can have armor drawn separately, on a layer named **Armor** in the same file. `npm run art` exports it as `<name>.armor.png`, which is drawn on top of the body only **while armor lasts**. When the player's armor pips run out, or a monster's armor is broken, it disappears.
 
-Give the Armor layer the same tags and frame count as the body.
+For magic armor (characters only), add more layers to the same file, all optional:
+
+| Layer | Exported as | Shown when wearing |
+|---|---|---|
+| `Armor` | `<name>.armor` | Plain armor, and any magic armor you haven't drawn |
+| `Armor-r1` | `<name>.armor-r1` | Magic armor (blue) |
+| `Armor-r2` | `<name>.armor-r2` | Rare armor (purple) |
+| `Armor-r3` | `<name>.armor-r3` | Legendary armor (gold) |
+
+The game always adds a 1-pixel outline in blue, purple or gold around magic armor, so you don't need to draw one. You can still use the colour in your armor itself (gold trim on the legendary set, say).
+
+Give every armor layer the same tags and frame count as the body. Hide the armor layers while you work on the body; the export takes care of separating them.
 
 ## Slots
 
@@ -157,12 +168,15 @@ Draw monsters at the size they should appear. Minibosses use the same art at 1.5
 |---|---|
 | `weapon-sword`, `weapon-mace`, `weapon-bow`, `weapon-staff` | That weapon type, all tiers |
 | `weapon-sword-0` … `weapon-sword-3` (same for mace, bow, staff) | One tier: 0 Basic, 1 Greater, 2 Master, 3 Grandmaster. Used instead of the type's file if present. |
+| `weapon-sword-r1` … `weapon-sword-r3` (same for the others) | Magic, Rare or Legendary version, any tier |
 
 - Draw the weapon **pointing right**, with a `grip` slice where the hand holds it.
 - The game rotates it toward the mouse and through melee swings, and flips it when aiming left.
 - Suggested sizes: sword about 22 × 7, mace 20 × 9, bow 10 × 22 (the bow's belly toward the right), staff 26 × 7.
 - The same art is used for weapons lying on the ground.
 - Multiple frames loop (for example a glowing rune blade).
+- **Magic versions:** `weapon-<type>-r1`, `-r2`, `-r3` (any tier), or `weapon-<type>-<tier>-r<rarity>` for one tier. The game looks for the most specific name first: `weapon-sword-2-r3`, then `weapon-sword-r3`, then `weapon-sword-2`, then `weapon-sword`. Magic weapons always get a blue, purple or gold outline, and elemental ones a fire, ice or poison glow, so plain art works for them too.
+- **Your own swing:** give a melee weapon a tag named `swing`. While attacking, the game plays it across the swing (about 0.17 s, so 3–6 frames), pointed at the target, **instead of** rotating the weapon through the arc. Draw the blade sweeping from behind (top of the canvas) to in front (bottom), keeping the `grip` slice on the hand.
 
 ### Projectiles
 
@@ -184,6 +198,19 @@ These are square sprites drawn flat on the ground, stretched to the effect's siz
 | `fx-nova` | Blood Nova | 210 radius | 0.5 s |
 | `fx-puff` | Shadow Step departure and arrival | 50–90 radius | 0.4 s |
 | `fx-parry` | Parry burst | 190 radius | 0.45 s |
+| `fx-fire` | Fire weapon burst | 55–75 radius | 0.45 s |
+| `fx-ice` | Ice weapon burst | 55–75 radius | 0.45 s |
+| `fx-poison` | Poison weapon burst | 55–75 radius | 0.45 s |
+
+**Status effects** loop on a character while it lasts, anchored at the feet like a character (draw them on a canvas the size of a character, about 32 × 40, with the effect around the body and a transparent middle):
+
+| File name | Shown while |
+|---|---|
+| `status-burn` | Burning (3 s) |
+| `status-poison` | Poisoned (5 s) |
+| `status-chill` | Slowed by ice (2–3 s) |
+
+The game also washes the body in orange, green or pale blue while the effect lasts, so keep these light: a few flames, bubbles or ice shards.
 
 ### Items
 
@@ -192,6 +219,7 @@ These are square sprites drawn flat on the ground, stretched to the effect's siz
 | `item-potion-health` | Health potion |
 | `item-potion-mana` | Mana potion |
 | `item-armor` | Armor drop |
+| `item-armor-r1` … `item-armor-r3` | Magic, rare and legendary armor drops (else `item-armor` with an outline) |
 
 Anchored at the bottom centre. About 10 × 12.
 
@@ -228,6 +256,6 @@ The HUD and title screen, blood and gibs, torches, Chain Lightning, Spectral Bla
 
 - [ ] The file name matches a slot in this guide, in lower case.
 - [ ] It faces right, has a transparent background, and the feet are at the bottom centre (or a `feet` slice).
-- [ ] Tags are named as above; the Armor layer (if any) has the same frames.
+- [ ] Tags are named as above; the Armor layers (if any) have the same frames as the body.
 - [ ] Checked in the game in **both views** (press V) and in a dark ring and a red ring.
 - [ ] `art-src/*.aseprite` and the exported `client/art/*` files are both committed.

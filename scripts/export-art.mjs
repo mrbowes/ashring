@@ -1,5 +1,6 @@
 // Exports every art-src/**/*.aseprite file to client/art/<name>.png + .json using Aseprite's command line.
-// A layer named "Armor" is exported on its own as <name>.armor.png/.json (and left out of the base sheet).
+// Layers named "Armor" and "Armor-r1" … "Armor-r3" are exported on their own as <name>.armor.png, <name>.armor-r1.png …
+// (and left out of the base sheet).
 //
 // Usage: npm run art            (all files)
 //        npm run art skeleton   (only files whose name contains "skeleton")
@@ -71,11 +72,12 @@ for (const file of files) {
   const name = basename(file).replace(/\.(aseprite|ase)$/i, '').toLowerCase();
   try {
     const layers = run(['--list-layers', file]).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-    const armor = layers.find(l => l.toLowerCase() === 'armor');
-    if (armor) {
-      run(['--ignore-layer', armor, file, ...sheetArgs(name)]);
-      run(['--layer', armor, file, ...sheetArgs(`${name}.armor`)]);
-      console.log(`✓ ${name} (+ armor layer)`);
+    // Armor layers: "Armor" (plain), and optionally "Armor-r1", "Armor-r2", "Armor-r3" for magic, rare and legendary.
+    const armors = layers.filter(l => /^armor(-r[123])?$/i.test(l));
+    if (armors.length) {
+      run([...armors.flatMap(l => ['--ignore-layer', l]), file, ...sheetArgs(name)]);
+      for (const l of armors) run(['--layer', l, file, ...sheetArgs(`${name}.${l.toLowerCase()}`)]);
+      console.log(`✓ ${name} (+ ${armors.join(', ')})`);
     } else {
       run([file, ...sheetArgs(name)]);
       console.log(`✓ ${name}`);

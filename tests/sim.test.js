@@ -129,3 +129,49 @@ test('killing a monster scores points for its ring', () => {
   sim.wipe();
   assert.equal(p.score, 0);
 });
+
+import { rollRarity, rollWeaponMagic, rollArmorMagic } from '../shared/magic.js';
+
+test('magic drops: none in the 50 ring, rarer kinds only further out, about 20/10/5%', () => {
+  const count = z => { const n = [0, 0, 0, 0]; for (let i = 0; i < 40000; i++) n[rollRarity(z)]++; return n.map(v => v / 40000); };
+  assert.deepEqual(count(0), [1, 0, 0, 0]);
+  const z1 = count(1); assert.equal(z1[2] + z1[3], 0); assert.ok(Math.abs(z1[1] - .2) < .015);
+  const z2 = count(2); assert.equal(z2[3], 0); assert.ok(Math.abs(z2[2] - .1) < .01);
+  const z5 = count(5); assert.ok(Math.abs(z5[1] - .2) < .015 && Math.abs(z5[2] - .1) < .01 && Math.abs(z5[3] - .05) < .008);
+  const w3 = rollWeaponMagic(3); assert.ok(w3.pow >= 20 && w3.fx && Object.values(w3.sk)[0] <= 20 && Object.values(w3.st)[0] >= 1);
+  const a2 = rollArmorMagic(2); assert.ok(a2.def >= 5 && a2.mv >= 4 && ['hp', 'mp'].includes(a2.reg));
+});
+
+test('gear bonuses are added while worn and left out of saves', () => {
+  const sim = createSim({}, { bots: 0 });
+  const p = sim.addPlayer({ ...validateBuild(build), name: 'Wearer' });
+  const sw0 = p.skills.swords, str0 = p.stats.str;
+  p.weapon = { type: 'sword', tier: 0, lvl: 0, mg: { r: 3, pow: 30, spd: 20, fx: 'fire', st: { str: 15 }, sk: { swords: 12 } } };
+  sim.applyGear(p);
+  assert.equal(p.skills.swords, sw0 + 12); assert.equal(p.stats.str, str0 + 15);
+  assert.equal(sim.baseOf(p).skills.swords, sw0); assert.equal(sim.baseOf(p).stats.str, str0);
+  p.weapon = { type: 'sword', tier: 0, lvl: 0 }; sim.applyGear(p);
+  assert.equal(p.skills.swords, sw0); assert.equal(p.stats.str, str0);
+  // magic armor only counts while it holds
+  p.amg = { r: 1, def: 5, mv: 5, st: { speed: 6 } }; sim.applyGear(p);
+  const sp = p.stats.speed; p.armor = 0; sim.update(.05);
+  assert.equal(p.stats.speed, sp - 6);
+});
+
+test('a fire weapon bursts, then burns without stacking', () => {
+  const sim = createSim({}, { bots: 0 });
+  sim.W.mobs = []; sim.W.geo.grid = new Map();
+  const p = sim.addPlayer({ ...validateBuild(build), name: 'Pyro' });
+  p.x = 1600; p.y = 0; p.skills.swords = 100; p.stats.dex = 100;
+  p.weapon = { type: 'sword', tier: 0, lvl: 0, mg: { r: 3, pow: 20, spd: 20, fx: 'fire' } }; sim.applyGear(p);
+  const m = { id: 999, kind: 'm', type: 'troll', z: 2, name: 'Cave Troll', x: 1630, y: 0, rad: 22, hp: 5000, maxHp: 5000, dmg: 0, spd: 0, armor: 0, armorMax: 0, cd: 99, wind: 0, stun: 99, scale: 1, aggro: 0, face: 1, walk: 0, act: true, blood: '#800' };
+  sim.W.mobs.push(m);
+  p.input = { mx: 0, my: 0, sp: 0, at: 1, bl: 0, a: 0, tx: 1630, ty: 0 };
+  for (let i = 0; i < 200 && !m.burn; i++) sim.update(.05);
+  assert.ok(m.burn, 'set alight');
+  const first = m.burn;
+  p.input.at = 0;
+  for (let i = 0; i < 70; i++) sim.update(.05);
+  assert.equal(m.burn, null, 'burning wears off after 3 s');
+  assert.ok(first.dps > 0);
+});

@@ -70,7 +70,7 @@ export class AshRoom extends Room {
 
   onLeave(client) {
     const h = this.byClient.get(client.sessionId); if (!h) return;
-    if (!h.meta?.guest) profiles.save(h.name, h);
+    if (!h.meta?.guest) profiles.save(h.name, { ...h, ...this.sim.baseOf(h) }); // without gear bonuses
     this.sim.removePlayer(h); this.byClient.delete(client.sessionId);
     statusChanged();
   }
@@ -100,14 +100,15 @@ export class AshRoom extends Room {
     for (const o of W.humans) {
       if (o !== me && !near(o)) continue;
       hs.push([o.id, r(o.x), r(o.y), f2(o.aim), r(o.z || 0), o.slideT > 0 ? f2(Math.atan2(o.slideY, o.slideX)) : null, o.moving ? 1 : 0, o.dead ? 1 : 0,
-        f2(o.hp / o.maxHp), f2(o.swing), o.weapon.type, o.weapon.tier, o.blades > 0 ? 1 : 0, o.name, o.pal, o.cls, o.isPlayer ? 1 : 0, o.blocking ? 1 : 0]);
+        f2(o.hp / o.maxHp), f2(o.swing), o.weapon.type, o.weapon.tier, o.blades > 0 ? 1 : 0, o.name, o.pal, o.cls, o.isPlayer ? 1 : 0, o.blocking ? 1 : 0,
+        o.weapon.mg ? o.weapon.mg.r : 0, o.weapon.mg?.fx || 0, o.armor > 0 ? 1 + (o.amg?.r || 0) : 0, status(o)]);
     }
     for (const m of W.mobs) {
       if (!near(m)) continue;
-      ms.push([m.id, m.type, r(m.x), r(m.y), f2(m.hp / m.maxHp), m.armorMax ? f2(m.armor / m.armorMax) : 0, f2(Math.max(0, m.wind)), m.stun > 0 ? 1 : 0, m.boss ? m.name : 0, f2(m.dx || 1), f2(m.dy || 0), m.moving ? 1 : 0]);
+      ms.push([m.id, m.type, r(m.x), r(m.y), f2(m.hp / m.maxHp), m.armorMax ? f2(m.armor / m.armorMax) : 0, f2(Math.max(0, m.wind)), m.stun > 0 ? 1 : 0, m.boss ? m.name : 0, f2(m.dx || 1), f2(m.dy || 0), m.moving ? 1 : 0, status(m)]);
     }
     for (const p of W.proj) if (near(p)) ps.push([p.id, r(p.x), r(p.y), r(p.vx), r(p.vy), p.type, p.c]);
-    for (const it of W.items) if (near(it, ITEM_VIEW)) its.push([it.id, it.k, r(it.x), r(it.y), it.w ? it.w.type : 0, it.w ? it.w.tier : 0, it.w ? it.w.lvl : 0, it.v || 0]);
+    for (const it of W.items) if (near(it, ITEM_VIEW)) its.push([it.id, it.k, r(it.x), r(it.y), it.w ? it.w.type : 0, it.w ? it.w.tier : 0, it.w ? it.w.lvl : 0, it.v || 0, it.w ? it.w.mg || 0 : it.mg || 0]);
     for (const e of this.events) { if (e.h ? e.h === me : e.g || near(e)) ev.push(e.e); }
     const b = me.buffs;
     return {
@@ -115,9 +116,11 @@ export class AshRoom extends Room {
       you: { id: me.id, hp: f2(me.hp), maxHp: me.maxHp, mana: f2(me.mana), maxMana: me.maxMana, stam: f2(me.stam), maxStam: me.maxStam,
         armor: me.armor, armorMax: me.armorMax, potH: me.potH, potM: me.potM, w: me.weapon, cd: f2(me.cd), spCd: f2(me.spCd), rCd: f2(me.rCd),
         rAb: me.rAb, buffs: { might: b.might, haste: b.haste, fleet: b.fleet, manaT: f2(b.manaT), regenT: f2(b.regenT) }, blades: f2(me.blades),
-        score: me.score, kills: me.kills, pk: me.pk, deaths: me.deaths, dead: me.dead ? 1 : 0, kp: me.killProg, kt: me.killsTo, sk: me.skills, st: me.stats, boons: me.boons },
+        gear: me.gear, gb: me.gearBon, amg: me.amg, chill: f2(Math.max(0, me.chill || 0)), score: me.score, kills: me.kills, pk: me.pk, deaths: me.deaths, dead: me.dead ? 1 : 0, kp: me.killProg, kt: me.killsTo, sk: me.skills, st: me.stats, boons: me.boons },
     };
   }
 }
 
+// Burning, poisoned and chilled, as bits 1, 2 and 4.
+const status = e => (e.burn ? 1 : 0) | (e.poison ? 2 : 0) | (e.chill > 0 ? 4 : 0);
 const WP_OK = w => (['sword', 'mace', 'staff', 'bow'].includes(w) ? w : null);

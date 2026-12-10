@@ -95,7 +95,8 @@ export function steer(e, tx, ty) {
 }
 
 /* ---------- player movement ---------- */
-export const baseSpeed = h => (150 + h.stats.speed * 1.3) * (1 + .1 * (h.buffs?.fleet || 0));
+// Magic armor adds walk speed; an ice weapon's chill slows by 40%.
+export const baseSpeed = h => (150 + h.stats.speed * 1.3) * (1 + .1 * (h.buffs?.fleet || 0)) * (1 + (h.gear?.mv || 0) / 100) * (h.chill > 0 ? .6 : 1);
 
 // Movement from an input {mx,my,sp,bl}: walking, sprinting, blocking, sliding and jump arcs.
 export function humanMove(h, inp, dt, geo) {
