@@ -133,6 +133,7 @@ function sfx(n){if(!AC||!settings.sfx)return;const t=AC.currentTime;if(sfxLast[n
  case'drink':tone(400,t,.15,'sine',.2,sfxG,900);break;
  case'hurt':tone(220,t,.18,'square',.2,sfxG,70);break;
  case'die':noise(t,.6,.5,700,.6,sfxG,80);break;
+ case'ash':noise(t+.25,.4,.25,3000,.8,sfxG,1200);noise(t+.6,1.3,.22,900,.5,sfxG,160);for(let k=0;k<6;k++)noise(t+.3+k*.17,.03,.2,5000,3,sfxG);break;
  case'splat':noise(t,.22,.5,500,.5,sfxG,120);tone(70,t,.2,'sine',.4,sfxG,35);break;
  case'level':[0,4,7,12].forEach((s,i)=>tone(mf(74+s),t+i*.08,.2,'square',.14,sfxG));break;
  case'block':tone(880,t,.07,'square',.12,sfxG,520);noise(t,.06,.25,3200,3,sfxG);break;
@@ -177,6 +178,7 @@ function render(){const P=G.player,VIEW=sightLen(P)+170;G.lights=[];G.labels=[];
  if(!P.dead){G.lights.push({x:P.x,y:P.y,r:135,i:1})}
  for(const f of G.fx)if(f.type!=='arc'&&f.type!=='bolt')G.lights.push({x:f.x,y:f.y,r:f.r*1.1,i:.7*f.t/f.max});
  for(const h of G.humans)if(h!==G.player&&!h.dead&&h.weapon.type==='staff')G.lights.push({x:h.x,y:h.y,r:70,i:.5});
+ for(const c of G.corpses)if(c.ash&&G.t-c.t<3)G.lights.push({x:c.x,y:c.y,r:70,i:.9*(1-(G.t-c.t)/3)});
  for(const e of [...G.mobs,...G.humans])if(!e.dead&&statusOf(e).burn&&hyp(e.x-P.x,e.y-P.y)<VIEW)G.lights.push({x:e.x,y:e.y,r:60,i:.7});
  drawDarkness(P);
  ctx.setTransform(RS,0,0,RS,0,0);ctx.drawImage(dark,0,0,W,H);
@@ -336,7 +338,40 @@ function drawMob(m,sx,sy){const fl=m.float?6*Z+Math.sin(G.t*3+m.walk)*4*Z:0,A=ar
  if(m.stun>0&&lit(m))label('*',sx,sy-hh-fl-2*PIX,22,'#ffe08a');
  if(m.boss&&lit(m))label(m.name,sx,sy-hh-fl-10*PIX,18,'#ffb052');
  if(m.hp<m.maxHp||m.boss){const bw=(m.boss?60:28)*Z;bar(sx,sy-hh-fl-4*PIX,bw,m.hp/m.maxHp,'#c0202c');if(m.armorMax>0)bar(sx,sy-hh-fl-7*PIX,bw,m.armor/m.armorMax,'#a8b0b8')}}
+/* ---------- turning to ash ----------
+   Built-in death for characters: the body flares like an ember, chars grey from the edges, then crumbles
+   from the head down into a pile of ash, with a few flakes drifting up. Each pixel of the body becomes a
+   particle, so it works for the built-in sprite and for Aseprite art without a `death` tag. */
+const ASH={heat:.25,char:.7,crumble:.6,spread:.95,focus:2.4,fall:150};
+function seeded(seed){let a=seed>>>0||1;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function ashBody(c){// the body as it stood: built-in sprite or the art's idle frame, plus its armor
+ const A=firstArt(c.keys);let cv2,u;
+ if(A){const fi=frameAt(A,resolveTag(A,['idle']),0);cv2=document.createElement('canvas');cv2.width=A.w+8;cv2.height=A.h+4;const g=cv2.getContext('2d');drawFrame(g,A,fi,cv2.width/2,cv2.height,1,{flip:c.flip});
+  if(c.al!=null){const ar=(c.al&&art(A.key+'.armor-r'+c.al))||art(A.key+'.armor');if(ar)drawFrame(g,ar,Math.min(fi,ar.frames.length-1),cv2.width/2,cv2.height,1,{flip:c.flip})}u=PIX}
+ else{const spr=sprite('hum',c.pal,''),arm=c.al!=null?sprite('harm','arm'+c.al,''):null;cv2=document.createElement('canvas');cv2.width=spr.width;cv2.height=spr.height;const g=cv2.getContext('2d');if(c.flip){g.translate(spr.width,0);g.scale(-1,1)}g.drawImage(spr,0,0);if(arm)g.drawImage(arm,0,0);u=spriteDims(spr,1)[0]/spr.width}
+ return{cv:cv2,u}}
+function ashBuild(c){const {cv:src,u}=ashBody(c),W2=src.width,H2=src.height,d=src.getContext('2d').getImageData(0,0,W2,H2).data,step=W2*H2>2400?2:1,R=seeded(c.seed),ps=[];
+ for(let y=0;y<H2;y+=step)for(let x=0;x<W2;x+=step){const i=(y*W2+x)*4;if(d[i+3]<40)continue;
+  const px=x-W2/2,py=y-H2,top=1-y/H2,g=64+R()*64,flake=R()<.1,ember=R()<.14;
+  const th=ASH.crumble+(1-top)*ASH.spread+R()*.25,vx=(px/W2*14)+(R()-.5)*14,vy=-R()*10;
+  // where it lands: a low mound, highest in the middle
+  const tl=(-vy+Math.sqrt(vy*vy+2*ASH.fall*Math.max(0,-py)))/ASH.fall,lx=clamp(px+vx*tl,-W2*.42,W2*.42),ly=-(.3+.7*R())*Math.max(0,1-Math.abs(lx)/(W2*.42))**.8*H2*.22;
+  ps.push({px,py,r:d[i],g:d[i+1],b:d[i+2],a:d[i+3]/255,ash:g,th,vx,vy,tl,lx,ly,flake,ember,ph:R()*TAU})}
+ return{ps,u,step}}
+function drawAsh(c,sx,sy,age){const B=c.ashB||(c.ashB=ashBuild(c)),u=B.u,sz=u*B.step+.5,fade=age>40?Math.max(0,1-(age-40)/10):1;if(fade<=0)return;
+ const heat=clamp(age/ASH.heat,0,1),char=clamp((age-ASH.heat)/(ASH.char-ASH.heat),0,1);
+ for(const p of B.ps){let x=p.px,y=p.py,r,g,b,al=p.a*fade;
+  // colour: own colour → ember orange → ash grey (embers keep glowing a while)
+  const mix=(c1,c2,t)=>c1+(c2-c1)*t,er=255,eg=120,eb=40;
+  r=mix(mix(p.r,er,heat*.6),p.ash,char);g=mix(mix(p.g,eg,heat*.6),p.ash-4,char);b=mix(mix(p.b,eb,heat*.6),p.ash-8,char);
+  const glow=p.ember&&age<4?.5+.5*Math.sin(age*14+p.ph):0;if(glow&&char>0){const k=glow*(1-clamp((age-1.5)/2.5,0,1));r=mix(r,255,k);g=mix(g,140,k);b=mix(b,50,k)}
+  if(age>p.th){const t=age-p.th;
+   if(p.flake){if(t>1.4)continue;x+=p.vx*.3*t+Math.sin(t*5+p.ph)*3;y-=t*22;al*=1-t/1.4}
+   else if(t>=p.tl){x=p.lx;y=p.ly}else{x+=p.vx*t;y+=p.vy*t+.5*ASH.fall*t*t}}
+  ctx.globalAlpha=al;ctx.fillStyle=`rgb(${r|0},${g|0},${b|0})`;ctx.fillRect(sx+x*u,sy+y*u,sz,sz)}
+ ctx.globalAlpha=1}
 function drawCorpse(c,sx,sy){const A=firstArt(c.keys||[]),age=G.t-c.t;
+ if(c.ash&&!(A&&A.tags.death)){drawAsh(c,sx,sy,age);return}
  if(A&&A.tags.death){ctx.save();ctx.globalAlpha=age>40?Math.max(0,1-(age-40)/10):1;drawFrame(ctx,A,frameAt(A,'death',age),sx,sy,PIX*(c.scale>1.6?1.5:1),{flip:c.flip});ctx.restore();return}
  if(A){ctx.save();ctx.globalAlpha=age>40?Math.max(0,1-(age-40)/10):1;ctx.translate(sx,sy-2*PIX);ctx.rotate(c.flip?1.45:-1.45);drawFrame(ctx,A,0,0,0,PIX,{anchor:'center',v:'d'});ctx.restore();return}
  const spr=sprite(c.spr,c.pal,'d'),[w,hh]=spriteDims(spr,c.scale);ctx.save();ctx.globalAlpha=age>40?Math.max(0,1-(age-40)/10):1;ctx.translate(sx,sy-2*PIX);ctx.rotate(c.flip?1.45:-1.45);ctx.drawImage(spr,-w/2,-hh*.6,w,hh);ctx.restore()}
@@ -382,7 +417,10 @@ function weaponIcon(type,tier,cx,cy,s){const c=TIER_C[tier];ctx.lineCap='round';
  else if(type==='bow'){ctx.strokeStyle='#8a6a40';ctx.arc(cx-s*.1,cy,s*.38,-1.2,1.2);ctx.stroke();ctx.strokeStyle=c;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(cx-s*.1+Math.cos(-1.2)*s*.38,cy+Math.sin(-1.2)*s*.38);ctx.lineTo(cx-s*.1+Math.cos(1.2)*s*.38,cy+Math.sin(1.2)*s*.38);ctx.stroke()}
  else{ctx.strokeStyle='#8a6a40';ctx.moveTo(cx-s*.32,cy+s*.38);ctx.lineTo(cx+s*.2,cy-s*.22);ctx.stroke();ctx.beginPath();ctx.arc(cx+s*.25,cy-s*.27,s*.12,0,TAU);ctx.fill()}}
 function fmtT(s){s=Math.max(0,Math.floor(s));return`${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`}
-function drawHUD(P){const pad=16,r=clamp(Math.min(W,H)*.075,40,60),z=zoneOf(P),safe=z===0;
+// While you're dead: the HUD goes and the dark closes in on your ashes until the respawn screen.
+function deathVignette(P){const [px,py]=project(P.x,P.y),since=clamp(1-(G.deathT||0)/Math.max(.1,G.deathMax||ASH.focus),0,1),k=G.deathT>0?since:1,r0=Math.max(W,H)*(.55-.4*k);
+ const g=ctx.createRadialGradient(px,py-20,Math.max(30,r0*.25),px,py-20,Math.max(80,r0));g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${.55+.35*k})`);ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+function drawHUD(P){if(P.dead){deathVignette(P);return}const pad=16,r=clamp(Math.min(W,H)*.075,40,60),z=zoneOf(P),safe=z===0;
  // where a mouse move is heading
  if(G.moveTo&&!P.dead){const [mx,my]=project(G.moveTo.x,G.moveTo.y),t=performance.now()/1000;ctx.strokeStyle=G.moveTo.held?'rgba(232,137,42,.55)':'rgba(232,137,42,.85)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(mx,my,9+Math.sin(t*8)*1.5,4.5+Math.sin(t*8)*.75,0,0,TAU);ctx.stroke()}
  // controller aim reticle (the mouse pointer does this job otherwise)
@@ -439,7 +477,10 @@ function floatText(e,s,c,size=18){G.texts.push({x:e.x,y:e.y,z:44*(e.scale||1),s,
 const nearP=(x,y)=>{const P=G.player;return P&&hyp(x-P.x,y-P.y)<900};
 function applyMe(t,v){if(t==='hurt'){G.hitstop=Math.max(G.hitstop,.045);G.shake=Math.max(G.shake,6);G.hurtT=.35;sfx('hurt')}else if(t==='hitstop')G.hitstop=Math.max(G.hitstop,v);else if(t==='shake')G.shake=Math.max(G.shake,v);else if(t==='level')sfx('level');else if(t==='teleport')G.forceSnap=true}
 function spark(x,y,c){for(let i=0;i<5;i++)G.parts.push({x,y,z:18,vx:rnd(-90,90),vy:rnd(-90,90),vz:rnd(60,160),c,s:1.5,spark:1})}
-function onDeath(e){G.corpses.push({x:e.x,y:e.y,spr:e.spr||'hum',pal:e.pal,scale:e.scale||1,flip:Math.random()<.5,t:G.t,keys:e.kind==='m'?[e.type]:humanKeys(e)});if(G.corpses.length>70)G.corpses.shift();goreDeath(e);if(e.kind==='h')sfx('die')}
+// Characters crumble to ash where they fall (see drawAsh); monsters leave a body.
+function onDeath(e){const h=e.kind==='h';G.corpses.push({x:e.x,y:e.y,spr:e.spr||'hum',pal:e.pal,scale:e.scale||1,flip:h?aimScreen(e.aim||0)[0]<0:Math.random()<.5,t:G.t,keys:h?humanKeys(e):[e.type],ash:h,al:h?armorLook(e):null,seed:(e.id||0)*7919+Math.floor(G.t*1000)});if(G.corpses.length>70)G.corpses.shift();goreDeath(e);if(h){sfx('die');sfx('ash')}}
+// How long the camera stays on your death before the respawn screen: the art's `death` tag plus a beat, or the built-in crumble.
+function deathFocus(P){const A=firstArt(humanKeys(P));return A&&A.tags.death?clamp(tagSeconds(A,'death')+.6,1.5,3):ASH.focus}
 function onWiped(){G.banner={t:6,s:'The world has wiped'};G.corpses=[];G.decals=[];resetSeen();$('#dead').hidden=true;G.deathT=0;sfx('boom');if(MODE==='solo'){saveProf();saveHOF()}}
 const pvpOK=(a,b)=>a!==b&&!a.dead&&!b.dead&&zoneOf(a)>0&&zoneOf(b)>0;
 function nearestItem(h){let b=null,bd=54;for(const it of G.items){const d=hyp(it.x-h.x,it.y-h.y);if(d<bd){bd=d;b=it}}return b}
@@ -500,7 +541,10 @@ function doAct(a,v){const P=G.player;if(MODE==='solo'){sim.act(P,a,v);return}
 function gore(e,amount,dirA){const lv=settings.gore;if(!lv)return;const ultra=lv===2,col=ultra&&e.blood!=='#4dff9e'?'#9a0b14':(e.blood||'#8a0a10'),n=Math.round(amount*(ultra?7:1));
  for(let i=0;i<n;i++){const a=dirA==null?rnd(TAU):dirA+rnd(-.9,.9),sp=rnd(40,ultra?440:220);G.parts.push({x:e.x,y:e.y,z:rnd(14,32),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,vz:rnd(80,ultra?540:260),c:col,s:rnd(1.5,ultra?4.5:3)})}
  const cap=ultra?3500:700;if(G.parts.length>cap)G.parts.splice(0,G.parts.length-cap)}
-function goreDeath(e){const lv=settings.gore;if(!lv)return;const ultra=lv===2,col=ultra&&e.blood!=='#4dff9e'?'#9a0b14':(e.blood||'#8a0a10');gore(e,ultra?45:14);
+function goreDeath(e){const lv=settings.gore;
+ // characters burn to ash: a scorch mark and a little blood, no pool or gibs, so the ash pile reads
+ if(e.kind==='h'){G.decals.push({x:e.x,y:e.y+2,r:rnd(18,24),c:'#120a08',a:.75});if(lv)gore(e,lv===2?18:6);return}
+ if(!lv)return;const ultra=lv===2,col=ultra&&e.blood!=='#4dff9e'?'#9a0b14':(e.blood||'#8a0a10');gore(e,ultra?45:14);
  G.decals.push({x:e.x,y:e.y,r:ultra?rnd(40,75):rnd(24,36)*(e.scale||1),c:col,a:.8});
  if(ultra){const gibC=['#a3323a','#e6d6c0','#5a0a10','#c45a5a',PAL[e.pal]?PAL[e.pal].b:'#777'];for(let i=0;i<16;i++){const a=rnd(TAU),sp=rnd(120,420);G.parts.push({x:e.x,y:e.y,z:30,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,vz:rnd(250,620),c:pick(gibC),s:rnd(4,8),gib:1,b:0})}
   G.fount.push({x:e.x,y:e.y,t:.9,c:col});const P=G.player;if(hyp(e.x-P.x,e.y-P.y)<280)for(let i=0;i<ri(3,6);i++)G.splats.push({x:rnd(W),y:rnd(H*.7),r:rnd(18,60),life:3,max:3,d:[...Array(4)].map(()=>[rnd(-1,1),rnd(.4,1.6)])});
@@ -535,7 +579,7 @@ function startSolo(){MODE='solo';G=newView();resetSeen();
   log:(h,s,c)=>{if(h===G.player||(h.isPlayer&&!G.player))clog(s,c)},ann:(s,c)=>cann(s,c),text:(x,y,z,s,c,size)=>G.texts.push({x,y,z,s,c,life:1.1,size}),
   hit:(e,amt,dir)=>{e.flash=.12;gore(e,amt,dir)},death:e=>onDeath(e),fx:f=>G.fx.push(f),sfx:(n,x,y)=>{if(nearP(x,y))sfx(n)},
   me:(h,t,v)=>{if(h===G.player)applyMe(t,v)},pick:(h,ids)=>{if(h===G.player)openPick(ids)},
-  died:(h,k)=>{if(h===G.player){G.deathT=1.6;G.killer=k;prof.deaths=(prof.deaths||0)+1;saveProf()}},
+  died:(h,k)=>{if(h===G.player){G.deathT=G.deathMax=deathFocus(h);G.killer=k;prof.deaths=(prof.deaths||0)+1;saveProf()}},
   spark,wiped:onWiped,score:h=>{const r=hofRecord(HOF,h,sim.W.wipeId);if(r)saveHOF();return r},diff:()=>settings.diff,fast:()=>settings.fast,
  },{bots:6,reserve:prof.name});
  const P=sim.addPlayer({name:prof.name,cls:prof.cls,skills:prof.skills,stats:prof.stats,wep:prof.wep});
@@ -590,7 +634,7 @@ function handleEvent(e){switch(e[0]){
  case'sfx':if(nearP(e[2],e[3]))sfx(e[1]);break;
  case'me':applyMe(e[1],e[2]);break;
  case'pick':openPick(e[1]);break;
- case'died':G.deathT=1.6;G.killer=e[1];break;
+ case'died':G.deathT=G.deathMax=deathFocus(G.player);G.killer=e[1];break;
  case'spark':spark(e[1],e[2],e[3]);break}}
 function netFrame(dt){const P=G.player,inp=readInput();net.inp=inp;
  if(!P.dead){P.aim=inp.a;P.blocking=!!inp.bl&&P.stam>0&&!(P.slideT>0);humanMove(P,inp,dt,G.geo)}

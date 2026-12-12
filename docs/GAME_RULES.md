@@ -349,7 +349,9 @@ Closer in than a rarity's first ring, a roll for it gives an ordinary item. Mini
 - **Attack announcements.** Every attack between players is announced to the whole room in red, with the attacker's coordinates. Each attacker and target pair is announced at most once every 6 s. Kills are announced too.
 - **Killing a player or a miniboss** fully heals you, fully repairs your armor and raises your weapon one level.
 - **When you die:**
-  - Your weapon and all your potions drop where you fell, for anyone to take.
+  - You **turn to ash**: your body flares like an ember, greys, and crumbles from the head down into a pile of ash with a scorch mark. Other characters do the same; monsters leave bodies.
+  - The camera stays on your ashes for about 2.4 s (or your death animation's length plus 0.6 s, between 1.5 and 3 s) while the HUD fades and the dark closes in. Then the death screen opens.
+  - Your weapon and all your potions (and magic armor) drop around where you fell, for anyone to take.
   - You respawn in the 50 ring with a Basic weapon of your choice, 2 health potions, 1 mana potion and 6-hit armor.
   - You lose your boons and temporary abilities.
   - You keep your skills, stats and progress toward the next boon.
