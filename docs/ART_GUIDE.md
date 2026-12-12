@@ -88,7 +88,17 @@ Name your Aseprite tags exactly as below. Missing tags fall back to the next one
 | `jump` | In the air | Once, holds the last frame |
 | `slide` | Sliding; falls back to `jump`, then `walk` | Loops |
 | `hurt` | Just took damage (about 0.12 s) | Once |
-| `death` | Dying; the last frame stays as the corpse | Once |
+| `death` | Dying (turning to ash). The last frame stays on the ground as the ash pile. Without this tag the game crumbles your idle frame into ash itself. | Once |
+
+**The death animation (turning to ash).** Characters turn to ash when they die. Until you draw a `death` tag, the game does it for you from your idle frame: the body flares orange, greys, and crumbles from the head down into a pile. To draw your own:
+
+- Add a `death` tag to the character's file (player.aseprite, and rival.aseprite for the other characters). Keep it on the same canvas as the other animations, feet at the bottom centre.
+- Aim for **1–2.4 seconds** in total, using frame durations (for example 10–16 frames at 80–150 ms). The camera holds on your death for the tag's length plus 0.6 s (at least 1.5 s, at most 3 s), then the death screen opens.
+- A sequence that reads well in the dark: 1–2 frames of the body flaring bright orange, 2–3 frames greying from the outside in with a few orange ember pixels, then several frames crumbling **from the head down**, with the ash falling and heaping at the feet.
+- The **last frame is the ash pile**. It stays on the ground for about 40 seconds and then fades, so make it a low mound a little wider than the feet. A couple of dull orange pixels in it look like dying embers.
+- Draw the falling ash as pixels inside the canvas; anything outside it is cut off. If the pile is wider than the body, widen the whole canvas (every animation shares it).
+- The Armor layers are hidden during `death`. Draw any armor you want in the crumble on the main layers of those frames, or leave the Armor layers' `death` frames empty.
+- The game adds the ember light and the crumbling sound, so you only draw the sprite.
 
 **Monsters:**
 

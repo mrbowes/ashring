@@ -216,10 +216,12 @@ export function createSim(envIn = {}, opts = {}) {
   }
   function killHuman(t, src) {
     t.dead = true; t.hp = 0; t.deaths++; env.stat?.(t, 'd'); env.death(t); sfx('die', t);
-    W.items.push({ id: nextId++, k: 'w', w: t.weapon, x: t.x, y: t.y });
-    if (t.amg) W.items.push({ id: nextId++, k: 'armor', v: t.armorMax, mg: t.amg, x: t.x + rnd(-20, 20), y: t.y + rnd(-20, 20) });
-    for (let i = 0; i < t.potH; i++) W.items.push({ id: nextId++, k: 'potH', x: t.x + rnd(-24, 24), y: t.y + rnd(-24, 24) });
-    for (let i = 0; i < t.potM; i++) W.items.push({ id: nextId++, k: 'potM', x: t.x + rnd(-24, 24), y: t.y + rnd(-24, 24) });
+    // Dropped around the body, not on it, so the ash pile stays visible.
+    const around = () => { const a = rnd(0, TAU), d = rnd(24, 38); return { x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d }; };
+    W.items.push({ id: nextId++, k: 'w', w: t.weapon, ...around() });
+    if (t.amg) W.items.push({ id: nextId++, k: 'armor', v: t.armorMax, mg: t.amg, ...around() });
+    for (let i = 0; i < t.potH; i++) W.items.push({ id: nextId++, k: 'potH', ...around() });
+    for (let i = 0; i < t.potM; i++) W.items.push({ id: nextId++, k: 'potM', ...around() });
     trimItems();
     if (src && src.kind === 'h') { src.pk++; env.stat?.(src, 'pk'); const times = src.pkTimes[t.name] || 0; src.pkTimes[t.name] = times + 1; addScore(src, pkPoints(t, times), t); ann(`${src.name} killed ${t.name} at (${Math.round(t.x / 10)}, ${Math.round(t.y / 10)})`); rewardKill(src); bumpBoon(src); }
     else ann(`${t.name} was slain by ${src ? (/^[AEIOU]/.test(src.name) ? 'an ' : 'a ') + src.name : 'the dark'}`, '#b9a99a');
