@@ -4,5 +4,6 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   base: './', // relative asset paths, so the build works from any folder or host
   server: { fs: { allow: ['..'] }, port: 5173 },
-  build: { outDir: 'dist', target: 'es2022' },
+  // Two pages: the game, and the side-scroller prototype (side.html).
+  build: { outDir: 'dist', target: 'es2022', rollupOptions: { input: { main: 'index.html', side: 'side.html' } } },
 });
