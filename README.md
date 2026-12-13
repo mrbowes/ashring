@@ -4,6 +4,8 @@ A dark, pixel-art dungeon crawl through six rings of a crypt. Fight outward from
 
 **Art:** draw in Aseprite and drop the files in the repo. [docs/ART_GUIDE.md](docs/ART_GUIDE.md) lists every slot, size and animation tag.
 
+**Side-scroller prototype:** `side.html` is a side-view take on the 50 and 60 rings, to compare with the top-down game. See [docs/SIDE_PROTOTYPE.md](docs/SIDE_PROTOTYPE.md).
+
 **Online play is switched off for now.** Set `ONLINE_ENABLED` in `client/src/config.js` to `true` to bring back the Online room option; the server, status and all online code are unchanged.
 
 **Gameplay rules** (rings, skills, weapons, monsters, loot, boons, PvP) are written up in [docs/GAME_RULES.md](docs/GAME_RULES.md). That file is the design source of truth: change the rules there first, then the code.

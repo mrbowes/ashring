@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ashring Side-Scroller</title>
+<meta name="description" content="Ashring as a side-scroller: a prototype of the 50 and 60 rings.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* Same look as the main game: near-black, bone ink, blood red, ember orange; Pirata One + VT323. */
+:root{color-scheme:dark;--bg:#07050a;--ink:#e8dcc4;--dim:#9b8f7a;--blood2:#e0313f;--ember:#e8892a;--panel:rgba(13,8,10,.94);--line:#4a2a2c}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);overflow:hidden}
+body{font:20px/1.3 'VT323',ui-monospace,monospace}
+canvas{display:block;position:fixed;inset:0;cursor:crosshair}
+body.pad canvas{cursor:none}
+.scr{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;background:rgba(5,3,6,.72);padding:max(16px,env(safe-area-inset-top,0px)) max(5vw,16px)}
+.panel{background:var(--panel);border:1px solid var(--line);box-shadow:0 0 0 4px #0b0708,0 0 0 5px #2a1416;padding:clamp(18px,3vw,30px);width:min(600px,100%)}
+h1{font:400 clamp(48px,8vw,84px)/.9 'Pirata One',serif;margin:0 0 4px;color:var(--blood2);text-shadow:0 3px 0 #2a0005,0 0 30px rgba(220,30,50,.35)}
+h2{font:400 clamp(32px,5vw,44px)/1 'Pirata One',serif;margin:0 0 10px}
+p{margin:0 0 12px}
+.dim{color:var(--dim)}.small{font-size:18px}
+button{font:inherit;font-size:22px;background:#1d1214;color:var(--ink);border:1px solid #5a2a2e;padding:6px 16px;cursor:pointer;min-height:44px}
+button:hover{background:#2a171a}
+button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+body.pad :focus{outline:3px solid var(--ember);outline-offset:2px}
+button.primary{background:#7a0c18;border-color:#c0202f;color:#fff}
+button[aria-pressed=true]{border-color:var(--ember);background:#2e1a10;color:#ffd9a8}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.row.end{justify-content:flex-end}
+.classes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.classes button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:10px 12px}
+.classes b{font-weight:400;font-size:24px}
+.classes span{font-size:16px;color:var(--dim)}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:18px;margin:8px 0 0}
+.keys kbd{font:inherit;color:#ffd9a8}
+a{color:var(--ember)}
+@media(max-width:560px){.classes{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="pick" class="scr">
+  <div class="panel">
+    <h1>Ashring</h1>
+    <p>A side-scrolling prototype. Leave the 50 ring through the gate on either side, and fight through the 60 ring.</p>
+    <p class="dim small">Your skills here are for trying out and aren't saved. Monsters, weapons, block and parry, and loot work as in the main game.</p>
+    <div class="classes" id="classes">
+      <button data-c="brawler" aria-pressed="true" data-autofocus><b>Brawler</b><span>Sword, raw strength</span></button>
+      <button data-c="mage" aria-pressed="false"><b>Mage</b><span>Staff, aims anywhere</span></button>
+      <button data-c="archer" aria-pressed="false"><b>Archer</b><span>Bow, aims anywhere</span></button>
+    </div>
+    <div class="keys" id="keys"></div>
+    <div class="row end"><a href="./" style="margin-right:auto;align-self:center">Back to the main game</a><button id="startBtn" class="primary">Enter the crypt</button></div>
+  </div>
+</div>
+
+<div id="dead" class="scr" hidden>
+  <div class="panel">
+    <h2>You are ash</h2>
+    <p id="deadBy" class="dim"></p>
+    <p id="deadScore" style="color:#ffd36b"></p>
+    <div class="row"><button id="riseBtn" class="primary" data-autofocus>Rise again</button><button id="pickBtn">Choose another class</button></div>
+  </div>
+</div>
+
+<div id="pause" class="scr" hidden>
+  <div class="panel">
+    <h2>Paused</h2>
+    <div class="keys" id="keys2"></div>
+    <div class="row end"><button id="quitBtn">Choose a class</button><button id="resumeBtn" class="primary" data-autofocus>Resume</button></div>
+  </div>
+</div>
+
+<script type="module" src="./src/side/main.js"></script>
+</body>
+</html>
