@@ -1,8 +1,9 @@
 name: Deploy game server
+# Manual only while online play is switched off. To deploy automatically again, put back:
+#   push:
+#     branches: [main]
+#     paths: ['server/**', 'shared/**', 'Dockerfile', 'fly.toml', 'package-lock.json']
 on:
-  push:
-    branches: [main]
-    paths: ['server/**', 'shared/**', 'Dockerfile', 'fly.toml', 'package-lock.json']
   workflow_dispatch:
 
 jobs:
