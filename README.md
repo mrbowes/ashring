@@ -55,7 +55,7 @@ Server settings (environment variables):
 3. Deploy with a single machine (rooms live in memory, so there must be only one): `fly deploy --ha=false`.
 4. The server is now at `https://<app-name>.fly.dev`.
 
-To deploy automatically on every push to `main`, create a deploy token (`fly tokens create deploy`) and add it to the GitHub repo as the secret `FLY_API_TOKEN`. The `Deploy game server` workflow does the rest and skips itself until the secret exists.
+To deploy from GitHub, create a deploy token (`fly tokens create deploy`) and add it to the GitHub repo as the secret `FLY_API_TOKEN`. While online play is switched off, the `Deploy game server` workflow only runs when you start it (Actions → Deploy game server → Run workflow). To deploy on every push to `main` again, restore the `push` trigger noted at the top of the workflow. It skips itself until the secret exists.
 
 `fly.toml` stops the machine when nobody is connected and starts it again on the next visit, which keeps a small game inside Fly's free $5 a month. The first player after a quiet spell waits a few seconds.
 
